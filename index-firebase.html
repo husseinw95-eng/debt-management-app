@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة الديون</title>
+<style>
+*{box-sizing:border-box}body{font-family:Arial;background:#f2f3f9;margin:0;padding:20px;color:#172554}
+h1{text-align:center;margin:15px 0 25px}.card,.subscriber{background:white;padding:18px;margin:15px 0;border-radius:15px;box-shadow:0 2px 8px #ddd}
+input,button{width:100%;padding:14px;margin:7px 0;border-radius:9px;border:1px solid #ddd;font-size:16px}
+button{background:#192b68;color:white;border:0;font-weight:bold}.green{background:#15945b}.red{background:#d93636}.orange{background:#e58b18}.gray{background:#64748b}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}.stat{background:#192b68;color:white;padding:22px 8px;border-radius:15px;text-align:center}.stat h2{font-size:22px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.balance{font-size:18px;font-weight:bold}.empty{text-align:center;padding:25px;color:#777}.muted{color:#64748b;font-size:14px;line-height:1.7}
+#app{display:none}.auth{max-width:520px;margin:25px auto}.notice{background:#fff3cd;padding:12px;border-radius:10px;line-height:1.7}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.top button{width:auto}
+</style></head><body>
+<h1>إدارة الديون</h1>
+<section id="auth" class="card auth"><h3>الدخول إلى حسابك</h3>
+<p class="muted">أنشئ حساباً جديداً أو سجّل الدخول بالبريد وكلمة المرور.</p>
+<input id="email" type="email" placeholder="البريد الإلكتروني"><input id="password" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)">
+<button onclick="login()">تسجيل الدخول</button><button class="green" onclick="signup()">إنشاء حساب جديد</button><button class="gray" onclick="resetPassword()">نسيت كلمة المرور؟</button><p id="authMsg" class="muted"></p></section>
+<main id="app"><div class="top"><small id="account"></small><button class="red" onclick="logout()">تسجيل الخروج</button></div>
+<div id="migration" class="notice" style="display:none">توجد بيانات قديمة محفوظة على هذا الجهاز. تأكد أنك داخل الحساب الصحيح ثم انسخها إلى حسابك السحابي. ستبقى النسخة المحلية محفوظة.<button class="orange" onclick="migrate()">نقل البيانات القديمة إلى حسابي</button></div>
+<div class="stats"><div class="stat">عدد المشتركين<h2 id="count">0</h2></div><div class="stat">إجمالي الديون المتبقية<h2 id="total">0 د.ع</h2></div></div>
+<div class="card"><h3>إضافة مشترك</h3><input id="name" placeholder="اسم المشترك"><input id="phone" type="tel" placeholder="رقم الهاتف"><button onclick="addSubscriber()">إضافة المشترك</button></div>
+<h3>قائمة المشتركين</h3><input id="search" placeholder="بحث عن مشترك..." oninput="render()"><div id="list"></div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"AIzaSyDpLqCBKPoSMRcgfaaincpKu9VnpWMaoNE",authDomain:"debt-management-app-7e74b.firebaseapp.com",projectId:"debt-management-app-7e74b",storageBucket:"debt-management-app-7e74b.firebasestorage.app",messagingSenderId:"1010493672834",appId:"1:1010493672834:web:4287dceb0fe9a9de8fd39b"};
+firebase.initializeApp(firebaseConfig);const auth=firebase.auth(),db=firebase.firestore();
+let me=null,users=[],stopWatch=null;
+const $=id=>document.getElementById(id);
+function say(t){$("authMsg").textContent=t}
+function err(e){const m={"auth/email-already-in-use":"هذا البريد مسجل مسبقاً.","auth/invalid-email":"البريد غير صحيح.","auth/weak-password":"كلمة المرور يجب أن تكون 6 أحرف على الأقل.","auth/user-not-found":"لا يوجد حساب بهذا البريد.","auth/wrong-password":"كلمة المرور غير صحيحة.","auth/invalid-credential":"البريد أو كلمة المرور غير صحيحة.","auth/too-many-requests":"محاولات كثيرة، حاول لاحقاً."};return m[e.code]||e.message}
+async function signup(){if(!$("email").value.trim()||$("password").value.length<6)return say("أدخل بريداً صحيحاً وكلمة مرور من 6 أحرف على الأقل.");say("جارٍ إنشاء الحساب...");try{await auth.createUserWithEmailAndPassword($("email").value.trim(),$("password").value)}catch(e){say(err(e))}}
+async function login(){if(!$("email").value.trim()||!$("password").value)return say("أدخل البريد وكلمة المرور.");say("جارٍ تسجيل الدخول...");try{await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value)}catch(e){say(err(e))}}
+async function resetPassword(){if(!$("email").value.trim())return say("اكتب بريدك أولاً.");try{await auth.sendPasswordResetEmail($("email").value.trim());say("أرسلنا رابط استعادة كلمة المرور إلى بريدك.")}catch(e){say(err(e))}}
+async function logout(){if(confirm("تسجيل الخروج؟"))await auth.signOut()}
+function col(){return db.collection("users").doc(me.uid).collection("subscribers")}
+auth.onAuthStateChanged(u=>{me=u;$("auth").style.display=u?"none":"block";$("app").style.display=u?"block":"none";if(!u){if(stopWatch)stopWatch();stopWatch=null;users=[];render();return}$("account").textContent="الحساب: "+u.email;watch();});
+function watch(){if(stopWatch)stopWatch();stopWatch=col().onSnapshot(s=>{users=s.docs.map(d=>({...d.data(),id:d.id}));render();checkMigration()},e=>alert("خطأ بتحميل البيانات: "+e.message))}
+function checkMigration(){let old=[];try{old=JSON.parse(localStorage.getItem("users")||"[]")}catch(e){}$("migration").style.display=Array.isArray(old)&&old.length&&!localStorage.getItem("migrated_"+me.uid)&&users.length===0?"block":"none"}
+async function migrate(){let old=[];try{old=JSON.parse(localStorage.getItem("users")||"[]")}catch(e){}if(!Array.isArray(old)||!old.length)return alert("لا توجد بيانات قديمة.");if(users.length)return alert("الحساب يحتوي بيانات سحابية؛ أوقفنا النقل لتجنب التكرار.");if(!confirm("نسخ "+old.length+" مشترك إلى "+me.email+"؟ ستبقى النسخة المحلية كما هي."))return;try{let b=db.batch();old.forEach((u,i)=>{let id=String(u.id||("old_"+Date.now()+"_"+i));let x={...u};delete x.id;b.set(col().doc(id),x)});await b.commit();localStorage.setItem("migrated_"+me.uid,"1");$("migration").style.display="none";alert("تم نسخ البيانات إلى السحابة.")}catch(e){alert("فشل النقل: "+e.message)}}
+function money(n){return Number(n||0).toLocaleString("en-US")}function balance(u){return Math.max(0,Number(u.debt||0)-Number(u.paid||0))}
+async function save(u){let x={...u};delete x.id;await col().doc(String(u.id)).set(x)}
+async function addSubscriber(){let name=$("name").value.trim(),phone=$("phone").value.trim();if(!name||!phone)return alert("أدخل الاسم ورقم الهاتف.");if(users.some(u=>u.phone===phone))return alert("رقم الهاتف مسجل مسبقاً.");let u={id:String(Date.now())+"_"+Math.random().toString(36).slice(2,7),name,phone,active:true,debt:0,paid:0,transactions:[]};try{await save(u);$("name").value="";$("phone").value="";alert("تمت إضافة المشترك وحفظه بالسحابة.")}catch(e){alert("تعذر الحفظ: "+e.message)}}
+async function addDebt(id){let u=users.find(x=>x.id===id);if(!u)return;let n=Number(prompt("أدخل مبلغ الدين الجديد:"));if(!Number.isFinite(n)||n<=0)return alert("المبلغ غير صحيح.");u.debt=Number(u.debt||0)+n;u.transactions=u.transactions||[];u.transactions.push({type:"debt",amount:n,date:new Date().toLocaleString("ar-IQ")});try{await save(u);alert("تمت إضافة الدين.")}catch(e){alert(e.message)}}
+async function payDebt(id){let u=users.find(x=>x.id===id);if(!u)return;let bal=balance(u);if(!bal)return alert("لا يوجد دين مستحق.");let n=Number(prompt("المتبقي "+money(bal)+" د.ع\nأدخل مبلغ التسديد:"));if(!Number.isFinite(n)||n<=0||n>bal)return alert("المبلغ غير صحيح أو أكبر من المتبقي.");u.paid=Number(u.paid||0)+n;u.transactions=u.transactions||[];u.transactions.push({type:"payment",amount:n,date:new Date().toLocaleString("ar-IQ")});try{await save(u);alert("تم تسجيل التسديد.")}catch(e){alert(e.message)}}
+async function toggle(id){let u=users.find(x=>x.id===id);if(!u)return;u.active=!u.active;try{await save(u)}catch(e){alert(e.message)}}
+function history(id){let u=users.find(x=>x.id===id);if(!u)return;let a=u.transactions||[];if(!a.length)return alert("لا توجد حركات مالية.");alert("سجل الحركات:\n\n"+a.map((t,i)=>(i+1)+"- "+(t.type==="debt"?"إضافة دين":"تسديد دين")+": "+money(t.amount)+" د.ع\n"+(t.date||"")).join("\n\n"))}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){$("count").textContent=users.length;$("total").textContent=money(users.reduce((a,u)=>a+balance(u),0))+" د.ع";let q=($("search")?.value||"").trim().toLowerCase(),arr=users.filter(u=>(u.name||"").toLowerCase().includes(q)||(u.phone||"").includes(q));$("list").innerHTML="";if(!arr.length){$("list").innerHTML='<div class="empty">لا يوجد مشتركين</div>';return}arr.forEach(u=>{let d=document.createElement("div");d.className="subscriber";d.innerHTML=`<h3>${esc(u.name)}</h3><small>${esc(u.phone)}</small><p>الحالة: ${u.active?"🟢 فعال":"🔴 متوقف"}</p><p>الدين: ${money(u.debt)} د.ع</p><p>المسدد: ${money(u.paid)} د.ع</p><p class="balance">المتبقي: ${money(balance(u))} د.ع</p><div class="actions"><button class="green" data-a="pay">تسديد دين</button><button data-a="debt">إضافة دين</button><button class="orange" data-a="history">سجل الحركات</button><button class="red" data-a="toggle">${u.active?"إيقاف المشترك":"تفعيل المشترك"}</button></div>`;d.querySelector('[data-a=pay]').onclick=()=>payDebt(u.id);d.querySelector('[data-a=debt]').onclick=()=>addDebt(u.id);d.querySelector('[data-a=history]').onclick=()=>history(u.id);d.querySelector('[data-a=toggle]').onclick=()=>toggle(u.id);$("list").appendChild(d)})}
+</script></body></html>
