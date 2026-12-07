@@ -10,138 +10,123 @@
 <style>
 
 *{
-box-sizing:border-box;
+    box-sizing:border-box;
 }
 
 body{
-font-family:Arial,sans-serif;
-background:#f2f4fa;
-margin:0;
-padding:15px;
-color:#172554;
+    font-family:Arial,sans-serif;
+    background:#f2f3f9;
+    margin:0;
+    padding:20px;
+    color:#172554;
 }
 
 h1{
-text-align:center;
-font-size:24px;
-margin:20px 0;
-}
-
-h3{
-margin-top:0;
-}
-
-.card{
-background:white;
-padding:18px;
-margin:14px 0;
-border-radius:15px;
-box-shadow:0 2px 8px #ddd;
+    text-align:center;
+    margin-bottom:25px;
 }
 
 .stats{
-display:grid;
-grid-template-columns:1fr 1fr;
-gap:10px;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:20px;
 }
 
 .stat{
-background:#192966;
-color:white;
-padding:20px 10px;
-border-radius:12px;
-text-align:center;
+    background:#192b68;
+    color:white;
+    padding:25px 10px;
+    border-radius:15px;
+    text-align:center;
 }
 
 .stat h2{
-margin:10px 0;
+    font-size:25px;
+    margin:12px 0 0;
+}
+
+.card{
+    background:white;
+    padding:18px;
+    margin-bottom:15px;
+    border-radius:15px;
+    box-shadow:0 2px 8px #ddd;
 }
 
 input,button{
-width:100%;
-padding:13px;
-margin:7px 0;
-border-radius:9px;
-border:1px solid #ddd;
-font-size:16px;
+    width:100%;
+    padding:14px;
+    margin:7px 0;
+    border-radius:9px;
+    border:1px solid #ddd;
+    font-size:16px;
 }
 
 button{
-background:#192966;
-color:white;
-border:0;
-font-weight:bold;
-cursor:pointer;
+    background:#192b68;
+    color:white;
+    border:0;
+    font-weight:bold;
+    cursor:pointer;
 }
 
-.green{
-background:#15945b;
-}
-
-.red{
-background:#d93636;
-}
-
-.gray{
-background:#64748b;
-}
-
-small{
-color:#777;
+button:active{
+    opacity:.7;
 }
 
 .subscriber{
-background:white;
-padding:15px;
-border-radius:12px;
-margin:12px 0;
+    background:white;
+    padding:18px;
+    border-radius:12px;
+    margin:15px 0;
+    box-shadow:0 2px 8px #ddd;
 }
 
 .subscriber h3{
-margin-bottom:10px;
+    margin-top:0;
+}
+
+.subscriber p{
+    margin:12px 0;
 }
 
 .actions{
-display:grid;
-grid-template-columns:1fr 1fr;
-gap:7px;
-margin-top:15px;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:7px;
+    margin-top:15px;
 }
 
-.actions button{
-font-size:13px;
+.green{
+    background:#15945b;
 }
 
-.full{
-grid-column:1/3;
+.red{
+    background:#d93636;
 }
 
-.history{
-background:#f2f4fa;
-padding:12px;
-margin-top:12px;
-border-radius:10px;
+.orange{
+    background:#e58b18;
 }
 
-.history-item{
-border-bottom:1px solid #ddd;
-padding:10px 0;
-font-size:14px;
-}
-
-.hidden{
-display:none;
+small{
+    color:#777;
 }
 
 .balance{
-font-size:19px;
-font-weight:bold;
+    font-size:18px;
+    font-weight:bold;
 }
 
-@media(max-width:400px){
-.actions button{
-font-size:12px;
+.empty{
+    text-align:center;
+    padding:25px;
+    color:#777;
 }
+
+.search{
+    margin-bottom:15px;
 }
 
 </style>
@@ -151,6 +136,8 @@ font-size:12px;
 
 <h1>إدارة الديون</h1>
 
+<!-- الإحصائيات -->
+
 <div class="stats">
 
 <div class="stat">
@@ -159,25 +146,28 @@ font-size:12px;
 </div>
 
 <div class="stat">
-إجمالي الديون
+إجمالي الديون المتبقية
 <h2 id="total">0</h2>
 </div>
 
 </div>
 
 
+<!-- إضافة مشترك -->
+
 <div class="card">
 
 <h3>إضافة مشترك</h3>
 
 <input
+type="text"
 id="name"
 placeholder="اسم المشترك"
 >
 
 <input
-id="phone"
 type="tel"
+id="phone"
 placeholder="رقم الهاتف"
 >
 
@@ -188,7 +178,17 @@ placeholder="رقم الهاتف"
 </div>
 
 
+<!-- قائمة المشتركين -->
+
 <h3>قائمة المشتركين</h3>
+
+<input
+class="search"
+type="text"
+id="search"
+placeholder="بحث عن مشترك..."
+oninput="render()"
+>
 
 <div id="list"></div>
 
@@ -197,17 +197,19 @@ placeholder="رقم الهاتف"
 
 // تحميل البيانات
 
-let users=[];
+let users = [];
 
-try{
-users=JSON.parse(
-localStorage.getItem("users") || "[]"
-);
+try {
+    users = JSON.parse(
+        localStorage.getItem("users") || "[]"
+    );
 
-if(!Array.isArray(users)) users=[];
+    if(!Array.isArray(users)){
+        users = [];
+    }
 
-}catch(e){
-users=[];
+} catch(error) {
+    users = [];
 }
 
 
@@ -215,22 +217,34 @@ users=[];
 
 function save(){
 
-localStorage.setItem(
-"users",
-JSON.stringify(users)
-);
+    localStorage.setItem(
+        "users",
+        JSON.stringify(users)
+    );
 
-render();
+    render();
 
 }
 
 
 // تنسيق المبالغ
 
-function money(value){
+function formatMoney(amount){
 
-return Number(value || 0).toLocaleString("en-US")
-+" د.ع";
+    return Number(amount || 0).toLocaleString("en-US");
+
+}
+
+
+// حساب المتبقي
+
+function remaining(user){
+
+    return Math.max(
+        0,
+        Number(user.debt || 0) -
+        Number(user.paid || 0)
+    );
 
 }
 
@@ -239,44 +253,66 @@ return Number(value || 0).toLocaleString("en-US")
 
 function addSubscriber(){
 
-let name=document.getElementById("name").value.trim();
+    let name = document
+        .getElementById("name")
+        .value.trim();
 
-let phone=document.getElementById("phone").value.trim();
+    let phone = document
+        .getElementById("phone")
+        .value.trim();
 
-if(!name)
-return alert("أدخل اسم المشترك");
+    if(!name){
 
-if(!phone)
-return alert("أدخل رقم الهاتف");
+        alert("يرجى إدخال اسم المشترك");
 
-if(users.some(u=>u.phone===phone))
-return alert("رقم الهاتف مسجل مسبقاً");
+        return;
+    }
 
+    if(!phone){
 
-users.push({
+        alert("يرجى إدخال رقم الهاتف");
 
-id:Date.now(),
+        return;
+    }
 
-name:name,
+    let exists = users.some(
+        u => u.phone === phone
+    );
 
-phone:phone,
+    if(exists){
 
-active:true,
+        alert("رقم الهاتف مسجل مسبقاً");
 
-debt:0,
+        return;
+    }
 
-paid:0,
+    let subscriber = {
 
-transactions:[]
+        id:Date.now(),
 
-});
+        name:name,
 
+        phone:phone,
 
-document.getElementById("name").value="";
+        active:true,
 
-document.getElementById("phone").value="";
+        debt:0,
 
-save();
+        paid:0,
+
+        transactions:[]
+
+    };
+
+    users.push(subscriber);
+
+    save();
+
+    document.getElementById("name").value="";
+
+    document.getElementById("phone").value="";
+
+    alert("تمت إضافة المشترك بنجاح");
 
 }
 
@@ -285,33 +321,40 @@ save();
 
 function addDebt(id){
 
-let u=users.find(x=>x.id==id);
+    let user = users.find(
+        u => String(u.id) === String(id)
+    );
 
-if(!u)return;
+    if(!user) return;
 
-let amount=Number(
-prompt("أدخل مبلغ الدين بالدينار")
-);
+    let amount = Number(
+        prompt("أدخل مبلغ الدين الجديد:")
+    );
 
-if(!Number.isFinite(amount)||amount<=0)
-return;
+    if(!Number.isFinite(amount) || amount <= 0){
 
-u.debt+=amount;
+        alert("المبلغ غير صحيح");
 
-if(!u.transactions)
-u.transactions=[];
+        return;
+    }
 
-u.transactions.push({
+    user.debt = Number(user.debt || 0) + amount;
 
-type:"إضافة دين",
+    user.transactions = user.transactions || [];
 
-amount:amount,
+    user.transactions.push({
 
-date:new Date().toLocaleString("ar-IQ")
+        type:"debt",
 
-});
+        amount:amount,
 
-save();
+        date:new Date().toLocaleString("ar-IQ")
+
+    });
+
+    save();
+
+    alert("تمت إضافة الدين بنجاح");
 
 }
 
@@ -320,106 +363,119 @@ save();
 
 function payDebt(id){
 
-let u=users.find(x=>x.id==id);
+    let user = users.find(
+        u => String(u.id) === String(id)
+    );
 
-if(!u)return;
+    if(!user) return;
 
-let remaining=u.debt-u.paid;
+    let balance = remaining(user);
 
-if(remaining<=0)
-return alert("لا يوجد دين متبقٍ");
+    if(balance <= 0){
 
+        alert("لا يوجد دين مستحق");
 
-let amount=Number(
-prompt("أدخل المبلغ المراد تسديده")
-);
+        return;
+    }
 
-if(!Number.isFinite(amount)||amount<=0)
-return;
+    let amount = Number(
+        prompt(
+            "المبلغ المتبقي: "+
+            formatMoney(balance)+
+            "\nأدخل مبلغ التسديد:"
+        )
+    );
 
-if(amount>remaining)
-return alert("المبلغ أكبر من الدين المتبقي");
+    if(!Number.isFinite(amount) || amount <= 0){
 
+        alert("المبلغ غير صحيح");
 
-u.paid+=amount;
+        return;
+    }
 
-if(!u.transactions)
-u.transactions=[];
+    if(amount > balance){
 
-u.transactions.push({
+        alert("المبلغ أكبر من الدين المتبقي");
 
-type:"تسديد دين",
+        return;
+    }
 
-amount:amount,
+    user.paid = Number(user.paid || 0) + amount;
 
-date:new Date().toLocaleString("ar-IQ")
+    user.transactions = user.transactions || [];
 
-});
+    user.transactions.push({
 
-save();
+        type:"payment",
+
+        amount:amount,
+
+        date:new Date().toLocaleString("ar-IQ")
+
+    });
+
+    save();
+
+    alert("تم تسجيل التسديد بنجاح");
 
 }
 
 
-// تفعيل وإيقاف المشترك
+// إيقاف أو تفعيل المشترك
 
 function toggle(id){
 
-let u=users.find(x=>x.id==id);
+    let user = users.find(
+        u => String(u.id) === String(id)
+    );
 
-if(!u)return;
+    if(!user) return;
 
-u.active=!u.active;
+    user.active = !user.active;
 
-save();
+    save();
 
 }
 
 
-// كشف الحساب
+// عرض تفاصيل الحركات
 
 function showHistory(id){
 
-let u=users.find(x=>x.id==id);
+    let user = users.find(
+        u => String(u.id) === String(id)
+    );
 
-if(!u)return;
+    if(!user) return;
 
-if(!u.transactions)
-u.transactions=[];
+    let transactions = user.transactions || [];
 
-let history=u.transactions.map(t=>`
+    if(transactions.length === 0){
 
-<div class="history-item">
+        alert("لا توجد حركات مالية لهذا المشترك");
 
-<strong>${escapeHTML(t.type)}</strong>
+        return;
+    }
 
-<br>
+    let message = "سجل الحركات المالية:\n\n";
 
-المبلغ: ${money(t.amount)}
+    transactions.forEach((t,index)=>{
 
-<br>
+        let type = t.type === "debt"
+            ? "إضافة دين"
+            : "تسديد دين";
 
-<small>${escapeHTML(t.date)}</small>
+        message +=
+            (index+1)+
+            "- "+type+
+            ": "+formatMoney(t.amount)+
+            " د.ع"+
+            "\n"+t.date+
+            "\n\n";
 
-</div>
+    });
 
-`).join("");
-
-let content=history || "لا توجد حركات مالية";
-
-alert("افتح كشف الحساب من القسم المخصص للمشترك.");
-
-let box=document.getElementById("history-"+id);
-
-box.innerHTML=`
-
-<h3>كشف حساب: ${escapeHTML(u.name)}</h3>
-
-${content}
-
-`;
-
-box.classList.toggle("hidden");
+    alert(message);
 
 }
 
@@ -428,12 +484,145 @@ box.classList.toggle("hidden");
 
 function escapeHTML(value){
 
-return String(value).replace(/[&<>"']/g,function(c){
+    return String(value).replace(
+        /[&<>"']/g,
+        function(c){
 
-return {
+            return {
+                "&":"&amp;",
+                "<":"&lt;",
+                ">":"&gt;",
+                '"':"&quot;",
+                "'":"&#39;"
 
-"&":"&amp;",
+            }[c];
 
-"<":"&lt;",
+        }
+    );
 
-">":"&gt;
+}
+
+
+// عرض المشتركين
+
+function render(){
+
+    let list = document.getElementById("list");
+
+    let total = 0;
+
+    let search = document
+        .getElementById("search")
+        .value.trim()
+        .toLowerCase();
+
+    users.forEach(user=>{
+
+        total += remaining(user);
+
+    });
+
+    document.getElementById("total").innerText =
+        formatMoney(total)+" د.ع";
+
+    document.getElementById("count").innerText =
+        users.length;
+
+
+    list.innerHTML = "";
+
+    let filtered = users.filter(user=>{
+
+        return (
+            user.name.toLowerCase().includes(search) ||
+            user.phone.includes(search)
+        );
+
+    });
+
+
+    if(filtered.length === 0){
+
+        list.innerHTML =
+            '<div class="empty">لا يوجد مشتركين</div>';
+
+        return;
+    }
+
+
+    filtered.forEach(user=>{
+
+        let balance = remaining(user);
+
+        let status = user.active
+            ? "🟢 فعال"
+            : "🔴 متوقف";
+
+        let card = document.createElement("div");
+
+        card.className = "subscriber";
+
+        card.innerHTML = `
+
+            <h3>${escapeHTML(user.name)}</h3>
+
+            <small>${escapeHTML(user.phone)}</small>
+
+            <p>الحالة: ${status}</p>
+
+            <p>
+            الدين:
+            ${formatMoney(user.debt)} د.ع
+            </p>
+
+            <p>
+            المسدد:
+            ${formatMoney(user.paid)} د.ع
+            </p>
+
+            <p class="balance">
+            المتبقي:
+            ${formatMoney(balance)} د.ع
+            </p>
+
+            <div class="actions">
+
+                <button class="green"
+                onclick="payDebt(${JSON.stringify(String(user.id))})">
+                تسديد دين
+                </button>
+
+                <button
+                onclick="addDebt(${JSON.stringify(String(user.id))})">
+                إضافة دين
+                </button>
+
+                <button class="orange"
+                onclick="showHistory(${JSON.stringify(String(user.id))})">
+                سجل الحركات
+                </button>
+
+                <button class="red"
+                onclick="toggle(${JSON.stringify(String(user.id))})">
+                ${user.active ? "إيقاف المشترك" : "تفعيل المشترك"}
+                </button>
+
+            </div>
+
+        `;
+
+        list.appendChild(card);
+
+    });
+
+}
+
+
+// تشغيل النظام
+
+render();
+
+</script>
+
+</body>
+</html>
