@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة الديون</title>
+<style>
+*{box-sizing:border-box}
+body{
+font-family:Arial,sans-serif;
+background:#f2f4fa;
+margin:0;padding:20px;color:#172554
+}
+h1{text-align:center}
+.card{
+background:white;padding:18px;margin:14px 0;
+border-radius:15px;box-shadow:0 2px 8px #ddd
+}
+input,button{
+width:100%;padding:13px;margin:7px 0;
+border-radius:9px;border:1px solid #ddd;
+font-size:16px
+}
+button{
+background:#19266d;color:white;
+border:0;font-weight:bold
+}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{
+background:#19266d;color:white;padding:18px;
+border-radius:12px;text-align:center
+}
+.subscriber{
+background:white;padding:15px;
+border-radius:12px;margin:12px 0
+}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.actions button{font-size:13px}
+.green{background:#15945b}
+.red{background:#d93636}
+small{color:#777}
+</style>
+</head>
+<body>
+
+<h1>إدارة الديون</h1>
+
+<div class="stats">
+<div class="stat">
+إجمالي الديون
+<h2 id="total">0</h2>
+</div>
+<div class="stat">
+عدد المشتركين
+<h2 id="count">0</h2>
+</div>
+</div>
+
+<div class="card">
+<h3>إضافة مشترك</h3>
+<input id="name" placeholder="اسم المشترك">
+<input id="phone" placeholder="رقم الهاتف">
+<button onclick="addSubscriber()">إضافة المشترك</button>
+</div>
+
+<h3>قائمة المشتركين</h3>
+<div id="list"></div>
+
+<script>
+let users=JSON.parse(localStorage.getItem("users")||"[]");
+
+function save(){
+localStorage.setItem("users",JSON.stringify(users));
+render();
+}
+
+function addSubscriber(){
+let name=document.getElementById("name").value.trim();
+let phone=document.getElementById("phone").value.trim();
+
+if(!name)return alert("أدخل اسم المشترك");
+
+users.push({
+id:Date.now(),
+name,phone,
+active:true,
+debt:0,
+paid:0
+});
+
+document.getElementById("name").value="";
+document.getElementById("phone").value="";
+save();
+}
+
+function addDebt(id){
+let u=users.find(x=>x.id===id);
+let amount=Number(prompt("أدخل مبلغ الدين بالدينار"));
+if(!amount||amount<=0)return;
+u.debt+=amount;
+save();
+}
+
+function payDebt(id){
+let u=users.find(x=>x.id===id);
+let remaining=u.debt-u.paid;
+if(remaining<=0)return alert("لا يوجد دين متبقٍ");
+
+let amount=Number(prompt("المبلغ المراد تسديده"));
+if(!amount||amount<=0)return;
+if(amount>remaining)return alert("المبلغ أكبر من الدين المتبقي");
+
+u.paid+=amount;
+save();
+}
+
+function toggle(id){
+let u=users.find(x=>x.id===id);
+u.active=!u.active;
+save();
+}
+
+function render(){
+let list=document.getElementById("list");
+list.innerHTML="";
+
+let total=0;
+
+users.forEach(u=>{
+let remaining=u.debt-u.paid;
+total+=remaining;
+
+list.innerHTML+=`
+<div class="subscriber">
+<h3>${escapeHTML(u.name)}</h3>
+<small>${escapeHTML(u.phone||"لا يوجد رقم")}</small>
+<p>الحالة: ${u.active?"🟢 فعال":"🔴 معطل"}</p>
+<p>الدين: ${u.debt.toLocaleString()} د.ع</p>
+<p>المسدد: ${u.paid.toLocaleString()} د.ع</p>
+<h3>المتبقي: ${remaining.toLocaleString()} د.ع</h3>
+<div class="actions">
+<button onclick="addDebt(${u.id})">إضافة دين</button>
+<button class="green" onclick="payDebt(${u.id})">تسديد دين</button>
+<button class="red" onclick="toggle(${u.id})">
+${u.active?"إيقاف المشترك":"تفعيل المشترك"}
+</button>
+</div>
+</div>`;
+});
+
+document.getElementById("total").innerText=total.toLocaleString();
+document.getElementById("count").innerText=users.length;
+}
+
+function escapeHTML(value){
+return String(value).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",
+'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+render();
+</script>
+</body>
+</html>
