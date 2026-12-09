@@ -1,17 +1,12 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>إدارة الديون</title>
 
 <style>
-
-*{
-    box-sizing:border-box;
-}
+*{box-sizing:border-box}
 
 body{
     font-family:Arial,sans-serif;
@@ -21,10 +16,7 @@ body{
     color:#172554;
 }
 
-h1{
-    text-align:center;
-    margin-bottom:25px;
-}
+h1{text-align:center;margin-bottom:25px}
 
 .stats{
     display:grid;
@@ -41,12 +33,9 @@ h1{
     text-align:center;
 }
 
-.stat h2{
-    font-size:25px;
-    margin:12px 0 0;
-}
+.stat h2{font-size:23px;margin:12px 0 0}
 
-.card{
+.card,.subscriber{
     background:white;
     padding:18px;
     margin-bottom:15px;
@@ -71,25 +60,9 @@ button{
     cursor:pointer;
 }
 
-button:active{
-    opacity:.7;
-}
+button:disabled{opacity:.6}
 
-.subscriber{
-    background:white;
-    padding:18px;
-    border-radius:12px;
-    margin:15px 0;
-    box-shadow:0 2px 8px #ddd;
-}
-
-.subscriber h3{
-    margin-top:0;
-}
-
-.subscriber p{
-    margin:12px 0;
-}
+.subscriber p{margin:12px 0}
 
 .actions{
     display:grid;
@@ -98,21 +71,11 @@ button:active{
     margin-top:15px;
 }
 
-.green{
-    background:#15945b;
-}
+.green{background:#15945b}
+.red{background:#d93636}
+.orange{background:#e58b18}
 
-.red{
-    background:#d93636;
-}
-
-.orange{
-    background:#e58b18;
-}
-
-small{
-    color:#777;
-}
+small{color:#777}
 
 .balance{
     font-size:18px;
@@ -125,10 +88,30 @@ small{
     color:#777;
 }
 
-.search{
-    margin-bottom:15px;
+.search{margin-bottom:15px}
+
+.hidden{display:none!important}
+
+#appSection{display:none}
+
+.logout{
+    background:#d93636;
+    margin-bottom:20px;
 }
 
+.message{
+    padding:12px;
+    border-radius:9px;
+    margin:10px 0;
+    display:none;
+    background:#fff0f0;
+    color:#a00;
+}
+
+.loading{
+    text-align:center;
+    padding:20px;
+}
 </style>
 </head>
 
@@ -136,93 +119,434 @@ small{
 
 <h1>إدارة الديون</h1>
 
-<!-- الإحصائيات -->
+<!-- تسجيل الدخول وإنشاء الحساب -->
 
-<div class="stats">
+<div id="authSection" class="card">
 
-<div class="stat">
-عدد المشتركين
-<h2 id="count">0</h2>
-</div>
+    <h3 id="authTitle">تسجيل الدخول</h3>
 
-<div class="stat">
-إجمالي الديون المتبقية
-<h2 id="total">0</h2>
-</div>
+    <div id="authMessage" class="message"></div>
 
-</div>
+    <input
+        type="email"
+        id="email"
+        placeholder="البريد الإلكتروني"
+        autocomplete="email"
+    >
 
+    <input
+        type="password"
+        id="password"
+        placeholder="كلمة المرور"
+        autocomplete="current-password"
+    >
 
-<!-- إضافة مشترك -->
+    <button id="authButton" onclick="handleAuth()">
+        تسجيل الدخول
+    </button>
 
-<div class="card">
-
-<h3>إضافة مشترك</h3>
-
-<input
-type="text"
-id="name"
-placeholder="اسم المشترك"
->
-
-<input
-type="tel"
-id="phone"
-placeholder="رقم الهاتف"
->
-
-<button onclick="addSubscriber()">
-إضافة المشترك
-</button>
+    <button
+        id="switchButton"
+        class="orange"
+        onclick="switchAuthMode()"
+    >
+        إنشاء حساب جديد
+    </button>
 
 </div>
 
 
-<!-- قائمة المشتركين -->
+<!-- التطبيق -->
 
-<h3>قائمة المشتركين</h3>
+<div id="appSection">
 
-<input
-class="search"
-type="text"
-id="search"
-placeholder="بحث عن مشترك..."
-oninput="render()"
->
+    <div class="card">
+        <div id="accountEmail"></div>
+        <button class="logout" onclick="logout()">
+            تسجيل الخروج
+        </button>
+    </div>
 
-<div id="list"></div>
+    <div class="stats">
+
+        <div class="stat">
+            عدد المشتركين
+            <h2 id="count">0</h2>
+        </div>
+
+        <div class="stat">
+            إجمالي الديون المتبقية
+            <h2 id="total">0</h2>
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <h3>إضافة مشترك</h3>
+
+        <input
+            type="text"
+            id="name"
+            placeholder="اسم المشترك"
+        >
+
+        <input
+            type="tel"
+            id="phone"
+            placeholder="رقم الهاتف"
+        >
+
+        <button onclick="addSubscriber()">
+            إضافة المشترك
+        </button>
+
+    </div>
+
+    <h3>قائمة المشتركين</h3>
+
+    <input
+        class="search"
+        type="text"
+        id="search"
+        placeholder="بحث عن مشترك..."
+        oninput="render()"
+    >
+
+    <div id="list">
+        <div class="loading">جاري تحميل البيانات...</div>
+    </div>
+
+</div>
 
 
-<script>
+<script type="module">
 
-// تحميل البيانات
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+
+import {
+    getAuth,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged
+}
+from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    doc,
+    updateDoc,
+    onSnapshot,
+    runTransaction,
+    serverTimestamp
+}
+from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+
+// إعدادات Firebase
+
+const firebaseConfig = {
+    apiKey: "AIzaSyDpLqCBKPoSMRcgfaaincpKu9VnpWMaoNE",
+    authDomain: "debt-management-app-7e74b.firebaseapp.com",
+    projectId: "debt-management-app-7e74b",
+    storageBucket: "debt-management-app-7e74b.firebasestorage.app",
+    messagingSenderId: "1010493672834",
+    appId: "1:1010493672834:web:4287dceb0fe9a9de8fd39b"
+};
+
+
+// تشغيل Firebase
+
+const app = initializeApp(firebaseConfig);
+
+const auth = getAuth(app);
+
+const db = getFirestore(app);
+
+
+// متغيرات النظام
+
+let currentUser = null;
 
 let users = [];
 
-try {
-    users = JSON.parse(
-        localStorage.getItem("users") || "[]"
-    );
+let unsubscribeSubscribers = null;
 
-    if(!Array.isArray(users)){
-        users = [];
-    }
+let isRegisterMode = false;
 
-} catch(error) {
-    users = [];
+
+// اختصارات العناصر
+
+const $ = id => document.getElementById(id);
+
+
+// إظهار رسالة
+
+function showMessage(message){
+
+    const box = $("authMessage");
+
+    box.innerText = message;
+
+    box.style.display = "block";
+
 }
 
 
-// حفظ البيانات
+// إخفاء رسالة
 
-function save(){
+function hideMessage(){
 
-    localStorage.setItem(
+    $("authMessage").style.display = "none";
+
+}
+
+
+// تبديل التسجيل والدخول
+
+window.switchAuthMode = function(){
+
+    isRegisterMode = !isRegisterMode;
+
+    hideMessage();
+
+    $("authTitle").innerText = isRegisterMode
+        ? "إنشاء حساب جديد"
+        : "تسجيل الدخول";
+
+    $("authButton").innerText = isRegisterMode
+        ? "إنشاء الحساب"
+        : "تسجيل الدخول";
+
+    $("switchButton").innerText = isRegisterMode
+        ? "العودة لتسجيل الدخول"
+        : "إنشاء حساب جديد";
+
+    $("password").autocomplete = isRegisterMode
+        ? "new-password"
+        : "current-password";
+
+};
+
+
+// تسجيل الدخول أو إنشاء حساب
+
+window.handleAuth = async function(){
+
+    hideMessage();
+
+    const email = $("email").value.trim();
+
+    const password = $("password").value;
+
+    if(!email || !password){
+
+        showMessage("يرجى إدخال البريد الإلكتروني وكلمة المرور");
+
+        return;
+    }
+
+    if(password.length < 6){
+
+        showMessage("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+
+        return;
+    }
+
+    const button = $("authButton");
+
+    button.disabled = true;
+
+    button.innerText = "يرجى الانتظار...";
+
+    try{
+
+        if(isRegisterMode){
+
+            await createUserWithEmailAndPassword(
+                auth,
+                email,
+                password
+            );
+
+        }else{
+
+            await signInWithEmailAndPassword(
+                auth,
+                email,
+                password
+            );
+
+        }
+
+    }catch(error){
+
+        const messages = {
+
+            "auth/email-already-in-use":
+                "هذا البريد مسجل مسبقاً",
+
+            "auth/invalid-email":
+                "البريد الإلكتروني غير صحيح",
+
+            "auth/weak-password":
+                "كلمة المرور ضعيفة",
+
+            "auth/invalid-credential":
+                "البريد أو كلمة المرور غير صحيحة",
+
+            "auth/network-request-failed":
+                "تحقق من اتصال الإنترنت"
+
+        };
+
+        showMessage(
+            messages[error.code] ||
+            "حدث خطأ: "+error.message
+        );
+
+    }finally{
+
+        button.disabled = false;
+
+        button.innerText = isRegisterMode
+            ? "إنشاء الحساب"
+            : "تسجيل الدخول";
+
+    }
+
+};
+
+
+// تسجيل الخروج
+
+window.logout = async function(){
+
+    if(!confirm("هل تريد تسجيل الخروج؟")) return;
+
+    try{
+
+        await signOut(auth);
+
+    }catch(error){
+
+        alert("تعذر تسجيل الخروج");
+
+    }
+
+};
+
+
+// مسار بيانات الحساب الحالي
+
+function subscribersCollection(){
+
+    return collection(
+        db,
         "users",
-        JSON.stringify(users)
+        currentUser.uid,
+        "subscribers"
     );
 
-    render();
+}
+
+
+// مسار مشترك محدد
+
+function subscriberDocument(id){
+
+    return doc(
+        db,
+        "users",
+        currentUser.uid,
+        "subscribers",
+        String(id)
+    );
+
+}
+
+
+// مراقبة تسجيل الدخول
+
+onAuthStateChanged(auth, user=>{
+
+    if(unsubscribeSubscribers){
+
+        unsubscribeSubscribers();
+
+        unsubscribeSubscribers = null;
+
+    }
+
+    currentUser = user;
+
+    users = [];
+
+    if(user){
+
+        $("authSection").style.display = "none";
+
+        $("appSection").style.display = "block";
+
+        $("accountEmail").innerText =
+            "الحساب: "+user.email;
+
+        startRealtimeSync();
+
+    }else{
+
+        $("authSection").style.display = "block";
+
+        $("appSection").style.display = "none";
+
+        $("list").innerHTML = "";
+
+        render();
+
+    }
+
+});
+
+
+// مزامنة البيانات مباشرة
+
+function startRealtimeSync(){
+
+    $("list").innerHTML =
+        '<div class="loading">جاري تحميل البيانات...</div>';
+
+    unsubscribeSubscribers = onSnapshot(
+
+        subscribersCollection(),
+
+        snapshot=>{
+
+            users = snapshot.docs.map(item=>({
+
+                id:item.id,
+
+                ...item.data()
+
+            }));
+
+            render();
+
+        },
+
+        error=>{
+
+            console.error(error);
+
+            $("list").innerHTML =
+                '<div class="empty">تعذر تحميل البيانات. تحقق من صلاحيات Firestore والاتصال.</div>';
+
+        }
+
+    );
 
 }
 
@@ -251,15 +575,13 @@ function remaining(user){
 
 // إضافة مشترك
 
-function addSubscriber(){
+window.addSubscriber = async function(){
 
-    let name = document
-        .getElementById("name")
-        .value.trim();
+    if(!currentUser) return;
 
-    let phone = document
-        .getElementById("phone")
-        .value.trim();
+    const name = $("name").value.trim();
+
+    const phone = $("phone").value.trim();
 
     if(!name){
 
@@ -275,8 +597,8 @@ function addSubscriber(){
         return;
     }
 
-    let exists = users.some(
-        u => u.phone === phone
+    const exists = users.some(
+        user => user.phone === phone
     );
 
     if(exists){
@@ -286,90 +608,124 @@ function addSubscriber(){
         return;
     }
 
-    let subscriber = {
+    try{
 
-        id:Date.now(),
+        await addDoc(subscribersCollection(),{
 
-        name:name,
+            name:name,
 
-        phone:phone,
+            phone:phone,
 
-        active:true,
+            active:true,
 
-        debt:0,
+            debt:0,
 
-        paid:0,
+            paid:0,
 
-        transactions:[]
+            transactions:[],
 
-    };
+            createdAt:serverTimestamp()
 
-    users.push(subscriber);
+        });
 
-    save();
+        $("name").value = "";
 
-    document.getElementById("name").value="";
+        $("phone").value = "";
 
-    document.getElementById("phone").value="";
+        alert("تمت إضافة المشترك بنجاح");
 
-    alert("تمت إضافة المشترك بنجاح");
+    }catch(error){
 
-}
+        console.error(error);
+
+        alert("تعذرت إضافة المشترك. تحقق من الاتصال والصلاحيات.");
+
+    }
+
+};
 
 
 // إضافة دين
 
-function addDebt(id){
+window.addDebt = async function(id){
 
-    let user = users.find(
-        u => String(u.id) === String(id)
-    );
+    if(!currentUser) return;
 
-    if(!user) return;
-
-    let amount = Number(
+    const amount = Number(
         prompt("أدخل مبلغ الدين الجديد:")
     );
 
-    if(!Number.isFinite(amount) || amount <= 0){
+    if(!Number.isSafeInteger(amount) || amount <= 0){
 
         alert("المبلغ غير صحيح");
 
         return;
     }
 
-    user.debt = Number(user.debt || 0) + amount;
+    try{
 
-    user.transactions = user.transactions || [];
+        await runTransaction(db, async transaction=>{
 
-    user.transactions.push({
+            const ref = subscriberDocument(id);
 
-        type:"debt",
+            const snapshot = await transaction.get(ref);
 
-        amount:amount,
+            if(!snapshot.exists()){
 
-        date:new Date().toLocaleString("ar-IQ")
+                throw new Error("المشترك غير موجود");
 
-    });
+            }
 
-    save();
+            const data = snapshot.data();
 
-    alert("تمت إضافة الدين بنجاح");
+            const transactions = data.transactions || [];
 
-}
+            transactions.push({
+
+                type:"debt",
+
+                amount:amount,
+
+                date:new Date().toLocaleString("ar-IQ")
+
+            });
+
+            transaction.update(ref,{
+
+                debt:Number(data.debt || 0) + amount,
+
+                transactions:transactions
+
+            });
+
+        });
+
+        alert("تمت إضافة الدين بنجاح");
+
+    }catch(error){
+
+        console.error(error);
+
+        alert("تعذرت إضافة الدين: "+error.message);
+
+    }
+
+};
 
 
 // تسديد دين
 
-function payDebt(id){
+window.payDebt = async function(id){
 
-    let user = users.find(
+    if(!currentUser) return;
+
+    const user = users.find(
         u => String(u.id) === String(id)
     );
 
     if(!user) return;
 
-    let balance = remaining(user);
+    const balance = remaining(user);
 
     if(balance <= 0){
 
@@ -378,7 +734,7 @@ function payDebt(id){
         return;
     }
 
-    let amount = Number(
+    const amount = Number(
         prompt(
             "المبلغ المتبقي: "+
             formatMoney(balance)+
@@ -386,7 +742,7 @@ function payDebt(id){
         )
     );
 
-    if(!Number.isFinite(amount) || amount <= 0){
+    if(!Number.isSafeInteger(amount) || amount <= 0){
 
         alert("المبلغ غير صحيح");
 
@@ -400,55 +756,113 @@ function payDebt(id){
         return;
     }
 
-    user.paid = Number(user.paid || 0) + amount;
+    try{
 
-    user.transactions = user.transactions || [];
+        await runTransaction(db, async transaction=>{
 
-    user.transactions.push({
+            const ref = subscriberDocument(id);
 
-        type:"payment",
+            const snapshot = await transaction.get(ref);
 
-        amount:amount,
+            if(!snapshot.exists()){
 
-        date:new Date().toLocaleString("ar-IQ")
+                throw new Error("المشترك غير موجود");
 
-    });
+            }
 
-    save();
+            const data = snapshot.data();
 
-    alert("تم تسجيل التسديد بنجاح");
+            const currentBalance = Math.max(
+                0,
+                Number(data.debt || 0) -
+                Number(data.paid || 0)
+            );
 
-}
+            if(amount > currentBalance){
+
+                throw new Error("تغير الرصيد، حدّث الصفحة وحاول مجدداً");
+
+            }
+
+            const transactions = data.transactions || [];
+
+            transactions.push({
+
+                type:"payment",
+
+                amount:amount,
+
+                date:new Date().toLocaleString("ar-IQ")
+
+            });
+
+            transaction.update(ref,{
+
+                paid:Number(data.paid || 0) + amount,
+
+                transactions:transactions
+
+            });
+
+        });
+
+        alert("تم تسجيل التسديد بنجاح");
+
+    }catch(error){
+
+        console.error(error);
+
+        alert("تعذر تسجيل التسديد: "+error.message);
+
+    }
+
+};
 
 
 // إيقاف أو تفعيل المشترك
 
-function toggle(id){
+window.toggle = async function(id){
 
-    let user = users.find(
+    if(!currentUser) return;
+
+    const user = users.find(
         u => String(u.id) === String(id)
     );
 
     if(!user) return;
 
-    user.active = !user.active;
+    try{
 
-    save();
+        await updateDoc(
 
-}
+            subscriberDocument(id),
+
+            {active:!user.active}
+
+        );
+
+    }catch(error){
+
+        console.error(error);
+
+        alert("تعذر تغيير حالة المشترك");
+
+    }
+
+};
 
 
-// عرض تفاصيل الحركات
+// عرض سجل الحركات
 
-function showHistory(id){
+window.showHistory = function(id){
 
-    let user = users.find(
+    const user = users.find(
         u => String(u.id) === String(id)
     );
 
     if(!user) return;
 
-    let transactions = user.transactions || [];
+    const transactions = user.transactions || [];
 
     if(transactions.length === 0){
 
@@ -461,7 +875,7 @@ function showHistory(id){
 
     transactions.forEach((t,index)=>{
 
-        let type = t.type === "debt"
+        const type = t.type === "debt"
             ? "إضافة دين"
             : "تسديد دين";
 
@@ -477,27 +891,24 @@ function showHistory(id){
 
     alert(message);
 
-}
+};
 
 
 // حماية النصوص
 
 function escapeHTML(value){
 
-    return String(value).replace(
+    return String(value ?? "").replace(
         /[&<>"']/g,
-        function(c){
+        c=>({
 
-            return {
-                "&":"&amp;",
-                "<":"&lt;",
-                ">":"&gt;",
-                '"':"&quot;",
-                "'":"&#39;"
+            "&":"&amp;",
+            "<":"&lt;",
+            ">":"&gt;",
+            '"':"&quot;",
+            "'":"&#39;"
 
-            }[c];
-
-        }
+        })[c]
     );
 
 }
@@ -507,14 +918,11 @@ function escapeHTML(value){
 
 function render(){
 
-    let list = document.getElementById("list");
+    const list = $("list");
+
+    if(!list) return;
 
     let total = 0;
-
-    let search = document
-        .getElementById("search")
-        .value.trim()
-        .toLowerCase();
 
     users.forEach(user=>{
 
@@ -522,24 +930,36 @@ function render(){
 
     });
 
-    document.getElementById("total").innerText =
+    $("total").innerText =
         formatMoney(total)+" د.ع";
 
-    document.getElementById("count").innerText =
+    $("count").innerText =
         users.length;
 
 
-    list.innerHTML = "";
+    const search = $("search").value
+        .trim()
+        .toLowerCase();
 
-    let filtered = users.filter(user=>{
+    const filtered = users.filter(user=>{
 
         return (
-            user.name.toLowerCase().includes(search) ||
-            user.phone.includes(search)
+
+            String(user.name || "")
+                .toLowerCase()
+                .includes(search)
+
+            ||
+
+            String(user.phone || "")
+                .includes(search)
+
         );
 
     });
 
+
+    list.innerHTML = "";
 
     if(filtered.length === 0){
 
@@ -552,13 +972,13 @@ function render(){
 
     filtered.forEach(user=>{
 
-        let balance = remaining(user);
+        const balance = remaining(user);
 
-        let status = user.active
+        const status = user.active
             ? "🟢 فعال"
             : "🔴 متوقف";
 
-        let card = document.createElement("div");
+        const card = document.createElement("div");
 
         card.className = "subscriber";
 
@@ -571,56 +991,59 @@ function render(){
             <p>الحالة: ${status}</p>
 
             <p>
-            الدين:
-            ${formatMoney(user.debt)} د.ع
+                الدين:
+                ${formatMoney(user.debt)} د.ع
             </p>
 
             <p>
-            المسدد:
-            ${formatMoney(user.paid)} د.ع
+                المسدد:
+                ${formatMoney(user.paid)} د.ع
             </p>
 
             <p class="balance">
-            المتبقي:
-            ${formatMoney(balance)} د.ع
+                المتبقي:
+                ${formatMoney(balance)} د.ع
             </p>
 
             <div class="actions">
 
-                <button class="green"
-                onclick="payDebt(${JSON.stringify(String(user.id))})">
-                تسديد دين
+                <button class="green" data-action="pay">
+                    تسديد دين
                 </button>
 
-                <button
-                onclick="addDebt(${JSON.stringify(String(user.id))})">
-                إضافة دين
+                <button data-action="debt">
+                    إضافة دين
                 </button>
 
-                <button class="orange"
-                onclick="showHistory(${JSON.stringify(String(user.id))})">
-                سجل الحركات
+                <button class="orange" data-action="history">
+                    سجل الحركات
                 </button>
 
-                <button class="red"
-                onclick="toggle(${JSON.stringify(String(user.id))})">
-                ${user.active ? "إيقاف المشترك" : "تفعيل المشترك"}
+                <button class="red" data-action="toggle">
+                    ${user.active ? "إيقاف المشترك" : "تفعيل المشترك"}
                 </button>
 
             </div>
 
         `;
 
+        card.querySelector('[data-action="pay"]')
+            .onclick = ()=>payDebt(user.id);
+
+        card.querySelector('[data-action="debt"]')
+            .onclick = ()=>addDebt(user.id);
+
+        card.querySelector('[data-action="history"]')
+            .onclick = ()=>showHistory(user.id);
+
+        card.querySelector('[data-action="toggle"]')
+            .onclick = ()=>toggle(user.id);
+
         list.appendChild(card);
 
     });
 
 }
-
-
-// تشغيل النظام
-
-render();
 
 </script>
 
