@@ -58,7 +58,14 @@
   .actions button{font-size:12px;padding:10px 6px}
 }
 
-</style></head><body>
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#1764c5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+</head><body>
 <section id="auth" class="card"><h3 id="authTitle">تسجيل الدخول</h3><div id="msg" class="message"></div><input id="email" type="email" placeholder="البريد الإلكتروني"><input id="password" type="password" placeholder="كلمة المرور"><button id="authBtn" onclick="authAction()">تسجيل الدخول</button><button id="switchBtn" onclick="switchMode()" style="background:#eaf1ff;color:#1554b5">إنشاء حساب جديد</button></section>
 <main id="app"><header class="appbar"><button class="menu-btn" onclick="openDrawer()">☰</button><div class="brand">إدارة الديون</div><span>●</span></header>
 <section class="hero"><div class="account" id="who">حسابي</div><div>إدارة المشتركين والديون</div><div class="hero-stats"><div class="hero-stat"><span>عدد المشتركين</span><b id="count">0</b></div><div class="hero-stat"><span>إجمالي الديون</span><b id="total">0 د.ع</b></div></div></section>
@@ -140,4 +147,15 @@ window.payDebt=async id=>{let u=subs.find(x=>x.id===id);if(!u)return;let bal=due
 window.toggle=async id=>{let u=subs.find(x=>x.id===id);if(!u)return;if(u.active){if(confirm("إيقاف الاشتراك؟"))try{await updateDoc(subRef(id),{active:false})}catch(e){alert(e.message)}}else await activate(id)};
 window.history=id=>{let u=subs.find(x=>x.id===id);if(!u)return;let a=u.transactions||[];alert(a.length?a.map((t,i)=>(i+1)+"- "+(t.type==="debt"?"إضافة دين":"تسديد دين")+" "+money(t.amount)+" د.ع\n"+(t.date||"")).join("\n\n"):"لا توجد حركات")};
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-window.render=()=>{$("count").textContent=subs.length;$("drawerCount").textContent=subs.length;$("total").textContent=money(subs.reduce((s,u)=>s+due(u),0))+" د.ع";$("drawerTotal").textContent=$("total").textContent;let q=($("search")?.value||"").trim().toLowerCase(),arr=subs.filter(u=>String(u.name||"").toLowerCase().includes(q)||String(u.phone||"").includes(q));$("list").innerHTML="";if(!arr.length){$("list").innerHTML='<div class="empty">لا يوجد مشتركين</div>';return}arr.forEach(u=>{let d=days(u),status=!u.active?"متوقف":d===null?"غير مفعّل":d<=0?"منتهي":"فعال",note=d===null?"لم يبدأ الاشتراك":d<=0?"انتهى الاشتراك":d<=3?"متبقي "+d+" يوم — جدّد الآن":"متبقي "+d+" يوم",c=document.createElement("div");c.className="subscriber";c.innerHTML=`<div class="days"><small>${d===null?"بدون مدة":"متبقي"}</small><b>${d===null?"—":Math.max(0,d)}</b></div><div class="payicon">▣</div><div class="subinfo"><h3>${esc(u.name)}</h3><p class="balance">${money(due(u))} د.ع</p></div><div class="details"><p>📞 ${esc(u.phone)}　|　الحالة: ${status}</p><p>سعر الاشتراك: ${money(u.price)} د.ع</p><div class="notice ${d!==null&&d>3?"ok":""}">${note}</div><p>الدين: ${money(u.debt)} د.ع　—　المسدد: ${money(u.paid)} د.ع</p><div class="actions"><button class="green" data-x="pay">تسديد دين</button><button data-x="debt">إضافة دين</button><button class="orange" data-x="hist">سجل الحركات</button><button class="red" data-x="toggle">${u.active?"إيقاف الاشتراك":"تفعيل الاشتراك"}</button><button class="orange" data-x="renew">تجديد 30 يوماً</button></div></div>`;c.querySelector('[data-x=pay]').onclick=()=>payDebt(u.id);c.querySelector('[data-x=debt]').onclick=()=>addDebt(u.id);c.querySelector('[data-x=hist]').onclick=()=>history(u.id);c.querySelector('[data-x=toggle]').onclick=()=>toggle(u.id);c.querySelector('[data-x=renew]').onclick=()=>renew(u.id);$("list").appendChild(c)})};</script></body></html>
+window.render=()=>{$("count").textContent=subs.length;$("drawerCount").textContent=subs.length;$("total").textContent=money(subs.reduce((s,u)=>s+due(u),0))+" د.ع";$("drawerTotal").textContent=$("total").textContent;let q=($("search")?.value||"").trim().toLowerCase(),arr=subs.filter(u=>String(u.name||"").toLowerCase().includes(q)||String(u.phone||"").includes(q));$("list").innerHTML="";if(!arr.length){$("list").innerHTML='<div class="empty">لا يوجد مشتركين</div>';return}arr.forEach(u=>{let d=days(u),status=!u.active?"متوقف":d===null?"غير مفعّل":d<=0?"منتهي":"فعال",note=d===null?"لم يبدأ الاشتراك":d<=0?"انتهى الاشتراك":d<=3?"متبقي "+d+" يوم — جدّد الآن":"متبقي "+d+" يوم",c=document.createElement("div");c.className="subscriber";c.innerHTML=`<div class="days"><small>${d===null?"بدون مدة":"متبقي"}</small><b>${d===null?"—":Math.max(0,d)}</b></div><div class="payicon">▣</div><div class="subinfo"><h3>${esc(u.name)}</h3><p class="balance">${money(due(u))} د.ع</p></div><div class="details"><p>📞 ${esc(u.phone)}　|　الحالة: ${status}</p><p>سعر الاشتراك: ${money(u.price)} د.ع</p><div class="notice ${d!==null&&d>3?"ok":""}">${note}</div><p>الدين: ${money(u.debt)} د.ع　—　المسدد: ${money(u.paid)} د.ع</p><div class="actions"><button class="green" data-x="pay">تسديد دين</button><button data-x="debt">إضافة دين</button><button class="orange" data-x="hist">سجل الحركات</button><button class="red" data-x="toggle">${u.active?"إيقاف الاشتراك":"تفعيل الاشتراك"}</button><button class="orange" data-x="renew">تجديد 30 يوماً</button></div></div>`;c.querySelector('[data-x=pay]').onclick=()=>payDebt(u.id);c.querySelector('[data-x=debt]').onclick=()=>addDebt(u.id);c.querySelector('[data-x=hist]').onclick=()=>history(u.id);c.querySelector('[data-x=toggle]').onclick=()=>toggle(u.id);c.querySelector('[data-x=renew]').onclick=()=>renew(u.id);$("list").appendChild(c)})};</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(err =>
+      console.error("Service worker registration failed:", err)
+    );
+  });
+}
+</script>
+
+</body></html>
