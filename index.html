@@ -1,6 +1,64 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إدارة الديون</title>
-<style>*{box-sizing:border-box}:root{--blue:#1764c5;--page:#fff8ff;--ink:#15213a;--green:#d8f0dc;--purple:#8b55c8}body{margin:0;background:var(--page);color:var(--ink);font-family:Arial,Tahoma,sans-serif;padding-bottom:90px}button,input,select{font:inherit}#auth{margin:24px 16px;padding:22px;background:#fff;border-radius:24px;box-shadow:0 6px 20px #0001}#auth h3{text-align:center;font-size:24px}input,select{width:100%;padding:16px;margin:8px 0;border:1px solid #e4e6eb;border-radius:16px;font-size:17px;text-align:right}button{border:0;border-radius:16px;padding:15px;background:var(--blue);color:white;font-weight:bold}#auth button{width:100%;margin-top:8px}#app{display:none}.appbar{height:58px;background:white;display:flex;align-items:center;justify-content:space-between;padding:0 18px;position:sticky;top:0;z-index:5}.brand{font-size:20px;font-weight:bold;color:var(--blue)}.menu-btn{width:44px;padding:8px;background:#edf4ff;color:var(--blue);font-size:23px}.hero{margin:14px 16px;padding:22px 18px;border-radius:25px;background:linear-gradient(140deg,#1554b5,#278ce9);color:white;box-shadow:0 8px 20px #1762c433}.hero .account{font-size:22px;font-weight:bold;margin-bottom:12px}.hero-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.hero-stat{padding:13px;border:1px solid #ffffff55;background:#ffffff1c;border-radius:17px}.hero-stat span{font-size:14px}.hero-stat b{display:block;font-size:20px;margin-top:8px}.panel{margin:16px;padding:18px;background:white;border-radius:24px;box-shadow:0 5px 17px #0000000e}.panel h3{font-size:20px}.price-note{color:#697386;font-size:14px}#prices button{width:100%;margin:5px 0;background:#fff0f0;color:#c33} .section{margin:18px 16px}.section-title{font-size:22px;margin:20px 4px 12px}.subscriber{direction:ltr;display:grid;grid-template-columns:70px 48px 1fr;gap:10px;align-items:center;margin:14px 0;padding:16px 13px;background:linear-gradient(120deg,#e8f7e9,#ccebd1);border:1px solid #c4e4cb;border-radius:22px;box-shadow:0 5px 12px #1c402018}.days{width:66px;height:76px;border-radius:16px;background:#76c987;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 12px #62b97455}.days b{font-size:27px}.days small{font-size:12px}.payicon{width:46px;height:46px;border-radius:50%;background:#eadcff;color:var(--purple);display:grid;place-items:center;font-size:24px}.subinfo{direction:rtl;text-align:right}.subinfo h3{font-size:20px;margin:0 0 9px;color:#111}.balance{font-size:19px;font-weight:bold;margin:0;color:#111}.details{grid-column:1/-1;direction:rtl;border-top:1px solid #a9d8b2;padding-top:10px;margin-top:4px}.details p{font-size:14px;margin:6px 0;color:#35433a}.notice{padding:8px;margin:8px 0;border-radius:10px;background:#fff1d8;color:#805000}.notice.ok{background:#e9fff0;color:#17663a}.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.actions button{font-size:13px;padding:11px;border-radius:12px}.green{background:#26985c}.red{background:#d94747}.orange{background:#e89b28}.empty{text-align:center;padding:24px;color:#778}.message{display:none;color:#a00;background:#fff0f0;padding:10px;border-radius:8px}.modalbg{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:18px;z-index:99}.modal{background:white;padding:20px;border-radius:22px;width:100%;max-width:380px;text-align:center}.amountrow{display:flex;direction:ltr;align-items:center;gap:8px}.amountrow input{flex:1;text-align:center;font-size:24px}.fixed{font-size:24px;font-weight:bold}.drawer-back{position:fixed;inset:0;background:#0008;z-index:19;display:none}.drawer-back.open{display:block}.drawer{position:fixed;top:0;bottom:0;right:0;width:min(88%,370px);background:#fff8ff;z-index:20;transform:translateX(110%);transition:.25s;overflow:auto}.drawer.open{transform:translateX(0)}.drawer-head{padding:25px 20px;background:linear-gradient(140deg,#1554b5,#278ce9);color:white}.drawer-head h2{font-size:23px}.drawer-metrics{padding:13px;border:1px solid #ffffff55;background:#ffffff20;border-radius:17px;line-height:2}.drawer-item{padding:18px 20px;border-bottom:1px solid #eee;font-size:17px;display:flex;justify-content:space-between}.drawer-item button{padding:8px 12px;font-size:13px}.bottomnav{position:fixed;bottom:0;left:0;right:0;height:74px;background:white;box-shadow:0 -4px 16px #0001;display:flex;justify-content:space-around;align-items:center;z-index:10}.bottomnav button{background:transparent;color:#64748b;padding:7px;font-size:12px;display:flex;flex-direction:column;gap:3px}.bottomnav b{font-size:22px;color:#1764c5}.fab{position:fixed;bottom:88px;left:18px;width:60px;height:60px;border-radius:20px;background:#2188ed;font-size:29px;z-index:11}@media(min-width:700px){body{max-width:620px;margin:auto}}</style></head><body>
+<style>*{box-sizing:border-box}:root{--blue:#1764c5;--page:#fff8ff;--ink:#15213a;--green:#d8f0dc;--purple:#8b55c8}body{margin:0;background:var(--page);color:var(--ink);font-family:Arial,Tahoma,sans-serif;padding-bottom:90px}button,input,select{font:inherit}#auth{margin:24px 16px;padding:22px;background:#fff;border-radius:24px;box-shadow:0 6px 20px #0001}#auth h3{text-align:center;font-size:24px}input,select{width:100%;padding:16px;margin:8px 0;border:1px solid #e4e6eb;border-radius:16px;font-size:17px;text-align:right}button{border:0;border-radius:16px;padding:15px;background:var(--blue);color:white;font-weight:bold}#auth button{width:100%;margin-top:8px}#app{display:none}.appbar{height:58px;background:white;display:flex;align-items:center;justify-content:space-between;padding:0 18px;position:sticky;top:0;z-index:5}.brand{font-size:20px;font-weight:bold;color:var(--blue)}.menu-btn{width:44px;padding:8px;background:#edf4ff;color:var(--blue);font-size:23px}.hero{margin:14px 16px;padding:22px 18px;border-radius:25px;background:linear-gradient(140deg,#1554b5,#278ce9);color:white;box-shadow:0 8px 20px #1762c433}.hero .account{font-size:22px;font-weight:bold;margin-bottom:12px}.hero-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.hero-stat{padding:13px;border:1px solid #ffffff55;background:#ffffff1c;border-radius:17px}.hero-stat span{font-size:14px}.hero-stat b{display:block;font-size:20px;margin-top:8px}.panel{margin:16px;padding:18px;background:white;border-radius:24px;box-shadow:0 5px 17px #0000000e}.panel h3{font-size:20px}.price-note{color:#697386;font-size:14px}#prices button{width:100%;margin:5px 0;background:#fff0f0;color:#c33} .section{margin:18px 16px}.section-title{font-size:22px;margin:20px 4px 12px}.subscriber{direction:ltr;display:grid;grid-template-columns:70px 48px 1fr;gap:10px;align-items:center;margin:14px 0;padding:16px 13px;background:linear-gradient(120deg,#e8f7e9,#ccebd1);border:1px solid #c4e4cb;border-radius:22px;box-shadow:0 5px 12px #1c402018}.days{width:66px;height:76px;border-radius:16px;background:#76c987;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 12px #62b97455}.days b{font-size:27px}.days small{font-size:12px}.payicon{width:46px;height:46px;border-radius:50%;background:#eadcff;color:var(--purple);display:grid;place-items:center;font-size:24px}.subinfo{direction:rtl;text-align:right}.subinfo h3{font-size:20px;margin:0 0 9px;color:#111}.balance{font-size:19px;font-weight:bold;margin:0;color:#111}.details{grid-column:1/-1;direction:rtl;border-top:1px solid #a9d8b2;padding-top:10px;margin-top:4px}.details p{font-size:14px;margin:6px 0;color:#35433a}.notice{padding:8px;margin:8px 0;border-radius:10px;background:#fff1d8;color:#805000}.notice.ok{background:#e9fff0;color:#17663a}.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.actions button{font-size:13px;padding:11px;border-radius:12px}.green{background:#26985c}.red{background:#d94747}.orange{background:#e89b28}.empty{text-align:center;padding:24px;color:#778}.message{display:none;color:#a00;background:#fff0f0;padding:10px;border-radius:8px}.modalbg{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:18px;z-index:99}.modal{background:white;padding:20px;border-radius:22px;width:100%;max-width:380px;text-align:center}.amountrow{display:flex;direction:ltr;align-items:center;gap:8px}.amountrow input{flex:1;text-align:center;font-size:24px}.fixed{font-size:24px;font-weight:bold}.drawer-back{position:fixed;inset:0;background:#0008;z-index:19;display:none}.drawer-back.open{display:block}.drawer{position:fixed;top:0;bottom:0;right:0;width:min(88%,370px);background:#fff8ff;z-index:20;transform:translateX(110%);transition:.25s;overflow:auto}.drawer.open{transform:translateX(0)}.drawer-head{padding:25px 20px;background:linear-gradient(140deg,#1554b5,#278ce9);color:white}.drawer-head h2{font-size:23px}.drawer-metrics{padding:13px;border:1px solid #ffffff55;background:#ffffff20;border-radius:17px;line-height:2}.drawer-item{padding:18px 20px;border-bottom:1px solid #eee;font-size:17px;display:flex;justify-content:space-between}.drawer-item button{padding:8px 12px;font-size:13px}.bottomnav{position:fixed;bottom:0;left:0;right:0;height:74px;background:white;box-shadow:0 -4px 16px #0001;display:flex;justify-content:space-around;align-items:center;z-index:10}.bottomnav button{background:transparent;color:#64748b;padding:7px;font-size:12px;display:flex;flex-direction:column;gap:3px}.bottomnav b{font-size:22px;color:#1764c5}.fab{position:fixed;bottom:88px;left:18px;width:60px;height:60px;border-radius:20px;background:#2188ed;font-size:29px;z-index:11}@media(min-width:700px){body{max-width:620px;margin:auto}}
+/* ===== تحسينات واجهة الهاتف والرسائل ===== */
+.app-message-overlay{
+  position:fixed;inset:0;background:rgba(15,25,45,.58);
+  -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
+  display:flex;align-items:center;justify-content:center;
+  padding:22px;z-index:99999;animation:msgFade .18s ease;
+}
+.app-message-box{
+  width:100%;max-width:350px;background:#fff;border-radius:26px;
+  padding:27px 23px 22px;text-align:center;
+  box-shadow:0 18px 55px #0003;animation:msgPop .22s ease;
+}
+.app-message-icon{
+  width:72px;height:72px;margin:0 auto 14px;border-radius:50%;
+  display:grid;place-items:center;font-size:34px;font-weight:bold;
+  color:#1764c5;background:#eaf2ff;
+}
+.app-message-icon.success{color:#198754;background:#e7f8ee}
+.app-message-icon.warning{color:#d58a16;background:#fff4df}
+.app-message-icon.error{color:#d94747;background:#fff0f0}
+.app-message-box h3{margin:8px 0 10px;font-size:21px;color:#17233d}
+.app-message-box p{margin:0;color:#667085;font-size:16px;line-height:1.85;overflow-wrap:anywhere}
+.app-message-box button{
+  width:100%;margin-top:19px;border-radius:15px;padding:14px;
+  background:#1764c5;color:#fff;font-size:17px
+}
+.app-message-box button:active{transform:scale(.98)}
+@keyframes msgFade{from{opacity:0}to{opacity:1}}
+@keyframes msgPop{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* شريط تنقل سفلي مناسب للمس */
+.bottomnav{
+  height:calc(76px + env(safe-area-inset-bottom));
+  padding:5px 5px env(safe-area-inset-bottom);
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:2px;
+}
+.bottomnav button{
+  min-width:0;min-height:62px;align-items:center;justify-content:center;
+  gap:4px;padding:5px 2px;border-radius:15px;font-size:11px;
+  white-space:nowrap;overflow:hidden
+}
+.bottomnav b{
+  width:34px;height:32px;display:grid;place-items:center;
+  border-radius:11px;font-size:23px;line-height:1;color:#1764c5
+}
+.bottomnav button:active{background:#edf4ff;transform:scale(.96)}
+.fab{width:58px;height:58px;display:grid;place-items:center;box-shadow:0 6px 18px #1764c455}
+@media(max-width:360px){
+  .bottomnav button{font-size:10px}
+  .bottomnav b{font-size:21px}
+  .subscriber{grid-template-columns:58px 40px minmax(0,1fr);gap:7px;padding:12px 9px}
+  .days{width:56px;height:68px}
+  .payicon{width:39px;height:39px}
+  .actions button{font-size:12px;padding:10px 6px}
+}
+
+</style></head><body>
 <section id="auth" class="card"><h3 id="authTitle">تسجيل الدخول</h3><div id="msg" class="message"></div><input id="email" type="email" placeholder="البريد الإلكتروني"><input id="password" type="password" placeholder="كلمة المرور"><button id="authBtn" onclick="authAction()">تسجيل الدخول</button><button id="switchBtn" onclick="switchMode()" style="background:#eaf1ff;color:#1554b5">إنشاء حساب جديد</button></section>
 <main id="app"><header class="appbar"><button class="menu-btn" onclick="openDrawer()">☰</button><div class="brand">إدارة الديون</div><span>●</span></header>
 <section class="hero"><div class="account" id="who">حسابي</div><div>إدارة المشتركين والديون</div><div class="hero-stats"><div class="hero-stat"><span>عدد المشتركين</span><b id="count">0</b></div><div class="hero-stat"><span>إجمالي الديون</span><b id="total">0 د.ع</b></div></div></section>
@@ -16,6 +74,54 @@ import{getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut
 import{getFirestore,collection,addDoc,doc,updateDoc,deleteDoc,onSnapshot,runTransaction,serverTimestamp}from"https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 const cfg={apiKey:"AIzaSyDpLqCBKPoSMRcgfaaincpKu9VnpWMaoNE",authDomain:"debt-management-app-7e74b.firebaseapp.com",projectId:"debt-management-app-7e74b",storageBucket:"debt-management-app-7e74b.firebasestorage.app",messagingSenderId:"1010493672834",appId:"1:1010493672834:web:4287dceb0fe9a9de8fd39b"};
 const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);let me=null,subs=[],prices=[],stopS=null,stopP=null,register=false;const $=x=>document.getElementById(x);
+
+// رسائل داخل التطبيق بدلاً من نافذة المتصفح السوداء
+window.alert = function(message){
+  const previous=document.querySelector(".app-message-overlay");
+  if(previous) previous.remove();
+
+  const text=String(message ?? "");
+  let title="تنبيه",symbol="i",kind="";
+  if(/لا توجد حركات|لا يوجد دين|لا يوجد مشتركين/.test(text)){
+    title="لا توجد حركات";symbol="✓";kind="success";
+  }else if(/تمت|تم بنجاح|تم التجديد/.test(text)){
+    title="تم بنجاح";symbol="✓";kind="success";
+  }else if(/خطأ|فشل|غير صحيح|أكبر من|مسجل مسبقاً/.test(text)){
+    title="يرجى الانتباه";symbol="!";kind="error";
+  }else if(/اختر|أدخل|أضف/.test(text)){
+    title="يرجى إكمال البيانات";symbol="!";kind="warning";
+  }
+
+  const overlay=document.createElement("div");
+  overlay.className="app-message-overlay";
+  overlay.setAttribute("role","dialog");
+  overlay.setAttribute("aria-modal","true");
+
+  const box=document.createElement("div");
+  box.className="app-message-box";
+
+  const icon=document.createElement("div");
+  icon.className="app-message-icon "+kind;
+  icon.textContent=symbol;
+
+  const heading=document.createElement("h3");
+  heading.textContent=title;
+
+  const paragraph=document.createElement("p");
+  paragraph.textContent=text;
+
+  const ok=document.createElement("button");
+  ok.type="button";
+  ok.textContent="موافق";
+  ok.onclick=()=>overlay.remove();
+
+  box.append(icon,heading,paragraph,ok);
+  overlay.appendChild(box);
+  overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove()});
+  document.body.appendChild(overlay);
+  ok.focus();
+};
+
 function collectionSubs(){return collection(db,"users",me.uid,"subscribers")}function collectionPrices(){return collection(db,"users",me.uid,"prices")}function subRef(id){return doc(db,"users",me.uid,"subscribers",String(id))}
 window.switchMode=()=>{register=!register;$("authTitle").textContent=register?"إنشاء حساب جديد":"تسجيل الدخول";$("authBtn").textContent=register?"إنشاء الحساب":"تسجيل الدخول";$("switchBtn").textContent=register?"العودة لتسجيل الدخول":"إنشاء حساب جديد";$("msg").style.display="none"};
 window.authAction=async()=>{let e=$("email").value.trim(),p=$("password").value;if(!e||p.length<6)return show("أدخل البريد وكلمة مرور من 6 أحرف على الأقل");$("authBtn").disabled=true;try{if(register)await createUserWithEmailAndPassword(auth,e,p);else await signInWithEmailAndPassword(auth,e,p)}catch(x){show(({ "auth/email-already-in-use":"البريد مسجل مسبقاً","auth/invalid-credential":"البريد أو كلمة المرور غير صحيحة","auth/invalid-email":"البريد غير صحيح","auth/weak-password":"كلمة المرور ضعيفة"}[x.code])||x.message)}finally{$("authBtn").disabled=false}};
@@ -32,6 +138,6 @@ function amountBox(title,info=""){return new Promise(resolve=>{let bg=document.c
 window.addDebt=async id=>{let n=await amountBox("إضافة دين");if(n===null)return;try{await runTransaction(db,async tx=>{let r=subRef(id),s=await tx.get(r);if(!s.exists())throw Error("المشترك غير موجود");let d=s.data(),a=d.transactions||[];a.push({type:"debt",amount:n,date:new Date().toLocaleString("ar-IQ")});tx.update(r,{debt:Number(d.debt||0)+n,transactions:a})})}catch(e){alert(e.message)}};
 window.payDebt=async id=>{let u=subs.find(x=>x.id===id);if(!u)return;let bal=due(u);if(!bal)return alert("لا يوجد دين مستحق");let n=await amountBox("تسديد دين","المتبقي: "+money(bal)+" د.ع");if(n===null)return;if(n>bal)return alert("المبلغ أكبر من المتبقي");try{await runTransaction(db,async tx=>{let r=subRef(id),s=await tx.get(r);if(!s.exists())throw Error("المشترك غير موجود");let d=s.data(),b=due(d);if(n>b)throw Error("تغير الرصيد، أعد المحاولة");let a=d.transactions||[];a.push({type:"payment",amount:n,date:new Date().toLocaleString("ar-IQ")});tx.update(r,{paid:Number(d.paid||0)+n,transactions:a})})}catch(e){alert(e.message)}};
 window.toggle=async id=>{let u=subs.find(x=>x.id===id);if(!u)return;if(u.active){if(confirm("إيقاف الاشتراك؟"))try{await updateDoc(subRef(id),{active:false})}catch(e){alert(e.message)}}else await activate(id)};
-window.showHistory=id=>{let u=subs.find(x=>x.id===id);if(!u)return;let a=u.transactions||[];alert(a.length?a.map((t,i)=>(i+1)+"- "+(t.type==="debt"?"إضافة دين":"تسديد دين")+" "+money(t.amount)+" د.ع\n"+(t.date||"")).join("\n\n"):"لا توجد حركات")};
+window.history=id=>{let u=subs.find(x=>x.id===id);if(!u)return;let a=u.transactions||[];alert(a.length?a.map((t,i)=>(i+1)+"- "+(t.type==="debt"?"إضافة دين":"تسديد دين")+" "+money(t.amount)+" د.ع\n"+(t.date||"")).join("\n\n"):"لا توجد حركات")};
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-window.render=()=>{$("count").textContent=subs.length;$("drawerCount").textContent=subs.length;$("total").textContent=money(subs.reduce((s,u)=>s+due(u),0))+" د.ع";$("drawerTotal").textContent=$("total").textContent;let q=($("search")?.value||"").trim().toLowerCase(),arr=subs.filter(u=>String(u.name||"").toLowerCase().includes(q)||String(u.phone||"").includes(q));$("list").innerHTML="";if(!arr.length){$("list").innerHTML='<div class="empty">لا يوجد مشتركين</div>';return}arr.forEach(u=>{let d=days(u),status=!u.active?"متوقف":d===null?"غير مفعّل":d<=0?"منتهي":"فعال",note=d===null?"لم يبدأ الاشتراك":d<=0?"انتهى الاشتراك":d<=3?"متبقي "+d+" يوم — جدّد الآن":"متبقي "+d+" يوم",c=document.createElement("div");c.className="subscriber";c.innerHTML=`<div class="days"><small>${d===null?"بدون مدة":"متبقي"}</small><b>${d===null?"—":Math.max(0,d)}</b></div><div class="payicon">▣</div><div class="subinfo"><h3>${esc(u.name)}</h3><p class="balance">${money(due(u))} د.ع</p></div><div class="details"><p>📞 ${esc(u.phone)}　|　الحالة: ${status}</p><p>سعر الاشتراك: ${money(u.price)} د.ع</p><div class="notice ${d!==null&&d>3?"ok":""}">${note}</div><p>الدين: ${money(u.debt)} د.ع　—　المسدد: ${money(u.paid)} د.ع</p><div class="actions"><button class="green" data-x="pay">تسديد دين</button><button data-x="debt">إضافة دين</button><button class="orange" data-x="hist">سجل الحركات</button><button class="red" data-x="toggle">${u.active?"إيقاف الاشتراك":"تفعيل الاشتراك"}</button><button class="orange" data-x="renew">تجديد 30 يوماً</button></div></div>`;c.querySelector('[data-x=pay]').onclick=()=>payDebt(u.id);c.querySelector('[data-x=debt]').onclick=()=>addDebt(u.id);c.querySelector('[data-x=hist]').onclick=()=>showHistory(u.id);c.querySelector('[data-x=toggle]').onclick=()=>toggle(u.id);c.querySelector('[data-x=renew]').onclick=()=>renew(u.id);$("list").appendChild(c)})};</script></body></html>
+window.render=()=>{$("count").textContent=subs.length;$("drawerCount").textContent=subs.length;$("total").textContent=money(subs.reduce((s,u)=>s+due(u),0))+" د.ع";$("drawerTotal").textContent=$("total").textContent;let q=($("search")?.value||"").trim().toLowerCase(),arr=subs.filter(u=>String(u.name||"").toLowerCase().includes(q)||String(u.phone||"").includes(q));$("list").innerHTML="";if(!arr.length){$("list").innerHTML='<div class="empty">لا يوجد مشتركين</div>';return}arr.forEach(u=>{let d=days(u),status=!u.active?"متوقف":d===null?"غير مفعّل":d<=0?"منتهي":"فعال",note=d===null?"لم يبدأ الاشتراك":d<=0?"انتهى الاشتراك":d<=3?"متبقي "+d+" يوم — جدّد الآن":"متبقي "+d+" يوم",c=document.createElement("div");c.className="subscriber";c.innerHTML=`<div class="days"><small>${d===null?"بدون مدة":"متبقي"}</small><b>${d===null?"—":Math.max(0,d)}</b></div><div class="payicon">▣</div><div class="subinfo"><h3>${esc(u.name)}</h3><p class="balance">${money(due(u))} د.ع</p></div><div class="details"><p>📞 ${esc(u.phone)}　|　الحالة: ${status}</p><p>سعر الاشتراك: ${money(u.price)} د.ع</p><div class="notice ${d!==null&&d>3?"ok":""}">${note}</div><p>الدين: ${money(u.debt)} د.ع　—　المسدد: ${money(u.paid)} د.ع</p><div class="actions"><button class="green" data-x="pay">تسديد دين</button><button data-x="debt">إضافة دين</button><button class="orange" data-x="hist">سجل الحركات</button><button class="red" data-x="toggle">${u.active?"إيقاف الاشتراك":"تفعيل الاشتراك"}</button><button class="orange" data-x="renew">تجديد 30 يوماً</button></div></div>`;c.querySelector('[data-x=pay]').onclick=()=>payDebt(u.id);c.querySelector('[data-x=debt]').onclick=()=>addDebt(u.id);c.querySelector('[data-x=hist]').onclick=()=>history(u.id);c.querySelector('[data-x=toggle]').onclick=()=>toggle(u.id);c.querySelector('[data-x=renew]').onclick=()=>renew(u.id);$("list").appendChild(c)})};</script></body></html>
