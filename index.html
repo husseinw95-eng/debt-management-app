@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a5cff">
+<title>ديون مشتركي الإنترنت</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== شاشة التحميل ===== -->
+<section id="boot" class="gate"><div class="gcard"><h1>ديون مشتركي الإنترنت</h1><p>جارٍ التحميل…</p></div></section>
+
+<!-- ===== شاشة الدخول ===== -->
+<section id="auth" class="gate" hidden><div class="gcard">
+ <h1>ديون مشتركي الإنترنت</h1>
+ <p>دفتر الوكيل: مشتركين، تفعيلات، ديون وتسديدات.</p>
+ <div class="tabs" role="group"><button data-tab="in" aria-pressed="true">تسجيل الدخول</button><button data-tab="up" aria-pressed="false">حساب جديد</button></div>
+ <form id="auF" autocomplete="on">
+  <label for="auE">البريد الإلكتروني</label><input id="auE" type="email" dir="ltr" autocomplete="email" required>
+  <label for="auP">كلمة السر</label><input id="auP" type="password" dir="ltr" autocomplete="current-password" minlength="6" required>
+  <div class="err" id="auErr"></div><div class="ok" id="auOk"></div>
+  <button class="btn bb" style="width:100%" id="auB" type="submit">دخول</button>
+ </form>
+ <p id="auTrial" class="hint" hidden>تحصل على 7 أيام مجاناً من تاريخ التسجيل، وبعدها يحتاج حسابك تفعيلاً من المطوّر.</p>
+ <button class="link" id="auForgot">نسيت كلمة السر؟</button>
+</div></section>
+
+<!-- ===== شاشة كلمة سر جديدة (بعد رابط الاسترجاع) ===== -->
+<section id="reset" class="gate" hidden><div class="gcard">
+ <h1>كلمة سر جديدة</h1>
+ <form id="rsF"><label for="rsP">كلمة السر الجديدة</label><input id="rsP" type="password" dir="ltr" minlength="6" autocomplete="new-password" required>
+ <div class="err" id="rsErr"></div><button class="btn bb" style="width:100%" type="submit">حفظ</button></form>
+</div></section>
+
+<!-- ===== شاشة الحساب المقفول ===== -->
+<section id="locked" class="gate" hidden><div class="gcard">
+ <h1 id="lkT">انتهت الفترة المجانية</h1>
+ <p id="lkP">لتكمل استخدام التطبيق، اطلب تفعيل حسابك من المطوّر.</p>
+ <div class="calc">حسابك: <b dir="ltr" id="lkE"></b></div>
+ <a class="btn bg" id="lkW" style="margin-top:14px" target="_blank" rel="noopener">طلب التفعيل على واتساب</a>
+ <div class="foot"><button class="btn bo" id="lkR">تحديث</button><button class="btn bo" id="lkO">تسجيل خروج</button></div>
+ <p class="hint">بياناتك محفوظة ولن تُحذف، وترجع لك مباشرة بعد التفعيل.</p>
+</div></section>
+
+<!-- ===== التطبيق ===== -->
+<div id="app" hidden>
+<header class="band top"><div class="wrap">
+ <div class="hd"><div><h1>ديون مشتركي الإنترنت</h1><span class="plan" id="plan"></span></div><button class="gear" id="cfgB">الإعدادات</button></div>
+ <div class="co">
+  <div class="cop" role="group" aria-label="الشركة"><button data-co="earth" aria-pressed="true">إيرثلنك</button><button data-co="sas" aria-pressed="false">SAS Radius</button></div>
+  <div id="coB"></div>
+ </div>
+ <div class="big" id="tot"></div><div class="bigl">مجموع الديون على المشتركين</div>
+ <div class="cnt">
+  <button class="c1" data-f="act"><b id="nA">0</b><small>فعّال</small></button>
+  <button class="c2" data-f="soon"><b id="nS">0</b><small id="nSl">ينتهي قريباً</small></button>
+  <button class="c3" data-f="exp"><b id="nE">0</b><small>منتهي</small></button>
+ </div>
+</div></header>
+<main class="band"><div class="wrap">
+ <div class="tools">
+  <input class="srch" id="q" type="search" placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف…" aria-label="بحث">
+  <div class="flt" role="group" aria-label="تصفية"><button data-f="all" aria-pressed="true">الكل</button><button data-f="debt" aria-pressed="false">عليهم دين</button><button data-f="soon" aria-pressed="false">قريب الانتهاء</button><button data-f="exp" aria-pressed="false">منتهي</button><button data-f="act" aria-pressed="false">فعّال</button></div>
+ </div>
+ <div class="list" id="list"><div class="load">جارٍ تحميل المشتركين…</div></div>
+</div></main>
+<button class="fab" id="addS">+ مشترك جديد</button>
+</div>
+
+<!-- نافذة المشترك -->
+<div class="sheet" id="ps" hidden><div class="pan" role="dialog" aria-modal="true" id="psB"></div></div>
+
+<!-- إضافة / تعديل مشترك -->
+<div class="sheet" id="ss" hidden><div class="pan" role="dialog" aria-modal="true">
+ <div class="ph"><h2 id="sT">مشترك جديد</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+ <form id="sF" autocomplete="off">
+  <label for="sN">اسم المشترك</label><input id="sN" required>
+  <div class="two"><div><label for="sP">الهاتف</label><input id="sP" type="tel" inputmode="tel" dir="ltr" placeholder="07xxxxxxxxx"></div>
+  <div><label for="sU">اسم المستخدم</label><input id="sU" dir="ltr" autocapitalize="off" spellcheck="false"></div></div>
+  <div class="two"><div><label for="sK">نوع الاشتراك</label><select id="sK"></select></div>
+  <div><label for="sX">تاريخ الانتهاء الحالي</label><input id="sX" type="date"></div></div>
+  <label for="sO">ملاحظة (العنوان، رقم الجهاز…)</label><input id="sO">
+  <div class="err" id="sE"></div>
+  <button class="btn bb" style="width:100%" type="submit">حفظ المشترك</button>
+ </form>
+</div></div>
+
+<!-- تفعيل اشتراك -->
+<div class="sheet" id="as" hidden><div class="pan" role="dialog" aria-modal="true">
+ <div class="ph"><h2 id="aT">تفعيل اشتراك</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+ <form id="aF">
+  <label for="aK">نوع الاشتراك</label><select id="aK"></select>
+  <span class="lb">المدة</span>
+  <div class="mo" id="aM"><button type="button" data-m="1" aria-pressed="true">شهر</button><button type="button" data-m="2" aria-pressed="false">شهرين</button><button type="button" data-m="3" aria-pressed="false">3 أشهر</button><button type="button" data-m="6" aria-pressed="false">6 أشهر</button></div>
+  <div class="two"><div><label for="aA">سعر التفعيل</label><div class="kin" dir="ltr"><input id="aA" inputmode="decimal" placeholder="35" required><span>,000</span></div></div>
+  <div><label for="aP">المدفوع الآن</label><div class="kin" dir="ltr"><input id="aP" inputmode="decimal" placeholder="كامل"><span>,000</span></div></div></div>
+  <label for="aS">يبدأ من</label><input id="aS" type="date" required>
+  <div class="calc" id="aC"></div>
+  <div class="err" id="aE"></div>
+  <button class="btn bb" style="width:100%;margin-top:6px" type="submit">تأكيد التفعيل</button>
+ </form>
+</div></div>
+
+<!-- تسديد / دين -->
+<div class="sheet" id="ms" hidden><div class="pan" role="dialog" aria-modal="true">
+ <div class="ph"><h2 id="mT"></h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+ <form id="mF">
+  <label for="mA">المبلغ</label><div class="kin" dir="ltr"><input id="mA" inputmode="decimal" placeholder="20" required><span>,000 د.ع</span></div>
+  <label for="mD">التاريخ</label><input id="mD" type="date" required>
+  <label for="mO">ملاحظة</label><input id="mO">
+  <div class="calc" id="mC"></div>
+  <div class="err" id="mE"></div>
+  <button class="btn" id="mB" style="width:100%;margin-top:6px" type="submit">حفظ</button>
+ </form>
+</div></div>
+
+<!-- الإعدادات -->
+<div class="sheet" id="cs" hidden><div class="pan" role="dialog" aria-modal="true">
+ <div class="ph"><h2>الإعدادات</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+ <form id="cF" autocomplete="off">
+  <span class="lb">أنواع الاشتراكات وأسعارها (بالألف: 35 = 35,000)</span>
+  <div id="cK"></div>
+  <button type="button" class="btn bo" id="cKA" style="width:100%;min-height:44px">+ إضافة نوع اشتراك</button>
+  <label for="cD">«قريب الانتهاء» يعني باقي أيام أقل من أو تساوي</label><input id="cD" type="number" min="0" max="30" inputmode="numeric">
+  <div class="err" id="cE"></div>
+  <button class="btn bb" style="width:100%;margin-top:6px" type="submit">حفظ الإعدادات</button>
+ </form>
+ <div class="calc" style="margin-top:20px">الحساب: <b dir="ltr" id="cAcc"></b><br><span id="cPlan"></span></div>
+ <div class="foot"><button class="btn bo" id="cOut">تسجيل خروج</button></div>
+</div></div>
+
+<!-- معلومات الدخول للشركة -->
+<div class="sheet" id="ls" hidden><div class="pan" role="dialog" aria-modal="true">
+ <div class="ph"><h2 id="lT">معلومات الدخول</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+ <form id="lF" autocomplete="off">
+  <label for="lU">رابط لوحة الشركة</label><input id="lU" dir="ltr" placeholder="https://…">
+  <label for="lN">اسم الدخول</label><input id="lN" dir="ltr" autocapitalize="off" spellcheck="false">
+  <label for="lP">كلمة السر</label>
+  <div class="kin" dir="ltr"><input id="lP" type="password" autocomplete="new-password"><button type="button" class="del" id="lS" style="width:auto;padding:0 6px;font-size:14px">إظهار</button></div>
+  <p class="hint">اسم الدخول وكلمة السر يُحفظان على هذا الجهاز فقط، ولا يُرفعان إلى السيرفر.</p>
+  <div class="err" id="lE"></div>
+  <div class="foot" style="margin-top:4px"><button class="btn bb" type="submit">حفظ</button><button class="btn bo" type="button" id="lD">مسح</button></div>
+ </form>
+</div></div>
+
+<div class="toast" id="tst" hidden><span id="tstT"></span><button id="tstU">تراجع</button></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

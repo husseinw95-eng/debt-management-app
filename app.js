@@ -1,0 +1,408 @@
+// تطبيق ديون مشتركي الإنترنت — واجهة الوكيل
+(() => {
+'use strict';
+const C = window.APP_CONFIG;
+const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+
+// ---------- أدوات ----------
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => iso(new Date());
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addM = (s, m) => { const d = pd(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + m); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last)); return iso(d); };
+const daysLeft = s => Math.round((pd(s) - pd(today())) / 864e5);
+const fdate = s => pd(s).toLocaleDateString('ar-IQ-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+const fdt = t => new Date(t).toLocaleDateString('ar-IQ-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+const fmt = n => Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' د.ع';
+const num = s => Number(String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫]/g, '.').replace(/[,،\s]/g, ''));
+const K = s => { const v = num(s); return isNaN(v) ? NaN : Math.round(v * 1000); };   // 20 → 20,000
+const k = n => n ? String(+(n / 1000).toFixed(3)) : '';                                // 20,000 → 20
+const hue = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+const httpsOnly = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+function waNum(ph) { let d = String(ph || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '964' + d.slice(1); return d; }
+
+// ---------- الحالة ----------
+let ME = null, PROFILE = null, CFG = null, PK = [], SUBS = [], TX = [];
+let filter = 'all', q = '', openId = null, editId = null, mMode = 'pay', aMonths = 1, undo = null, authTab = 'in', lastLoad = 0;
+const CKEY = 'isp-cred-v1';
+let cred = {}; try { cred = JSON.parse(localStorage.getItem(CKEY) || '{}') || {}; } catch (e) {}
+const CO = { earth: 'إيرثلنك', sas: 'SAS Radius' };
+
+// ---------- الشاشات ----------
+function screen(id) { for (const s of ['boot', 'auth', 'reset', 'locked', 'app']) $('#' + s).hidden = s !== id; if (id !== 'app') hideAll(); }
+function hideAll() { $$('.sheet').forEach(s => s.hidden = true); }
+function show(id) { hideAll(); $(id).hidden = false; }
+
+function access(p) {
+  if (!p) return { ok: false };
+  if (p.suspended) return { ok: false, why: 'suspended' };
+  if (p.is_admin) return { ok: true, kind: 'admin' };
+  const now = Date.now(), tr = new Date(p.trial_ends).getTime(), pu = p.paid_until ? new Date(p.paid_until).getTime() : 0;
+  if (pu > now) return { ok: true, kind: 'paid', until: p.paid_until, days: Math.ceil((pu - now) / 864e5) };
+  if (tr > now) return { ok: true, kind: 'trial', until: p.trial_ends, days: Math.ceil((tr - now) / 864e5) };
+  return { ok: false, why: pu ? 'paid_over' : 'trial_over' };
+}
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { screen('auth'); return; }
+  ME = session.user;
+  await loadProfile();
+}
+
+async function loadProfile() {
+  const { data, error } = await sb.from('profiles').select('*').eq('id', ME.id).maybeSingle();
+  if (error) { toast('تعذّر الاتصال بالسيرفر: ' + error.message); screen('auth'); return; }
+  if (!data) { toast('لم يُعثر على ملف الحساب'); screen('auth'); return; }
+  PROFILE = data;
+  const a = access(PROFILE);
+  if (!a.ok) { showLocked(a.why); return; }
+  screen('app');
+  renderPlan();
+  await loadData();
+}
+
+function showLocked(why) {
+  $('#lkT').textContent = why === 'suspended' ? 'الحساب موقوف' : why === 'paid_over' ? 'انتهى التفعيل' : 'انتهت الفترة المجانية';
+  $('#lkP').textContent = why === 'suspended' ? 'تم إيقاف هذا الحساب. تواصل مع المطوّر.' : 'لتكمل استخدام التطبيق، اطلب تفعيل حسابك من المطوّر.';
+  $('#lkE').textContent = ME.email;
+  $('#lkW').href = 'https://wa.me/' + encodeURIComponent(C.DEV_WHATSAPP) + '?text=' + encodeURIComponent('مرحباً، أريد تفعيل حسابي في تطبيق ديون مشتركي الإنترنت: ' + ME.email);
+  screen('locked');
+}
+
+function renderPlan() {
+  const a = access(PROFILE), el = $('#plan');
+  el.className = 'plan';
+  if (a.kind === 'admin') el.textContent = 'حساب المطوّر';
+  else if (a.kind === 'trial') { el.textContent = 'تجريبي · باقي ' + a.days + (a.days === 1 ? ' يوم' : ' أيام'); if (a.days <= 2) el.classList.add('warn'); }
+  else if (a.kind === 'paid') { el.textContent = 'مفعّل حتى ' + fdt(a.until); if (a.days <= 5) el.classList.add('warn'); }
+  $('#cAcc').textContent = ME.email;
+  $('#cPlan').textContent = el.textContent;
+}
+
+async function loadData() {
+  const [s, p, u, t] = await Promise.all([
+    sb.from('agent_settings').select('*').maybeSingle(),
+    sb.from('packages').select('*').order('sort').order('name'),
+    sb.from('subscribers').select('*').order('created_at'),
+    fetchAll('transactions')
+  ]);
+  const err = s.error || p.error || u.error || t.error;
+  if (err) return fail(err);
+  CFG = s.data || { company: 'earth', earth_url: 'https://admin.earthlink.iq', sas_url: '', soon_days: 3 };
+  PK = p.data; SUBS = u.data; TX = t.data;
+  lastLoad = Date.now();
+  render();
+  fromHash();
+}
+// الحركات قد تتجاوز حد الصفحة (1000)، نجلبها على دفعات
+async function fetchAll(table) {
+  const out = []; let from = 0; const step = 1000;
+  for (;;) {
+    const { data, error } = await sb.from(table).select('*').order('date').range(from, from + step - 1);
+    if (error) return { data: null, error };
+    out.push(...data); if (data.length < step) break; from += step;
+  }
+  return { data: out, error: null };
+}
+
+// أي خطأ صلاحيات يعني غالباً انتهاء الاشتراك → نعيد فحص الحساب
+async function fail(error) {
+  const m = String(error && (error.message || error.code) || error);
+  if (/row-level security|permission|42501|PGRST301|JWT/i.test(m)) { await loadProfile(); return false; }
+  toast('تعذّر الحفظ: ' + m); return false;
+}
+
+// ---------- الحسابات ----------
+const sub = id => SUBS.find(x => x.id === id);
+const pkg = id => PK.find(x => x.id === id);
+const debt = id => TX.reduce((s, t) => t.subscriber_id !== id ? s : s + (t.kind === 'pay' ? -t.amount : +t.amount), 0);
+function stat(x) {
+  if (!x.expires) return { k: 'none', t: 'غير مفعّل' };
+  const d = daysLeft(x.expires), soon = CFG ? CFG.soon_days : 3;
+  if (d < 0) return { k: 'exp', t: d === -1 ? 'منتهي منذ يوم' : 'منتهي منذ ' + (-d) + ' يوم' };
+  if (d <= soon) return { k: 'soon', t: d === 0 ? 'ينتهي اليوم' : d === 1 ? 'ينتهي غداً' : 'باقي ' + d + ' أيام' };
+  return { k: 'act', t: 'باقي ' + d + ' يوم' };
+}
+
+// ---------- العرض ----------
+function renderCo() {
+  const co = CFG.company || 'earth', url = httpsOnly(co === 'sas' ? CFG.sas_url : CFG.earth_url), c = cred[ME.id + ':' + co] || {};
+  $$('[data-co]').forEach(b => b.setAttribute('aria-pressed', b.dataset.co === co));
+  const open = url ? `<a class="wb f" href="${esc(url)}" target="_blank" rel="noopener">فتح لوحة ${CO[co]}</a>` : '';
+  $('#coB').innerHTML = c.u
+    ? `<div class="cou">محفوظ: الدخول باسم <b dir="ltr">${esc(c.u)}</b></div>${open}<button class="wb" id="cpLU">نسخ اسم الدخول</button>${c.p ? '<button class="wb" id="cpLP">نسخ كلمة السر</button>' : ''}<button class="wb" id="edL">تعديل</button>`
+    : `${open}<button class="wb${open ? '' : ' f'}" id="edL">حفظ معلومات الدخول</button>`;
+}
+function renderTop() {
+  renderCo();
+  let tot = 0, a = 0, so = 0, ex = 0;
+  for (const x of SUBS) { const d = debt(x.id); if (d > 0) tot += d; const s = stat(x).k; if (s === 'act') a++; else if (s === 'soon') so++; else if (s === 'exp') ex++; }
+  $('#tot').textContent = fmt(tot); $('#nA').textContent = a; $('#nS').textContent = so; $('#nE').textContent = ex;
+  $('#nSl').textContent = 'ينتهي خلال ' + CFG.soon_days + ' أيام';
+}
+function renderList() {
+  $$('.flt [data-f]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
+  const ql = q.toLowerCase(), rank = { exp: 0, soon: 1, act: 2, none: 3 };
+  const rows = SUBS.map(x => ({ x, s: stat(x), d: debt(x.id), p: pkg(x.package_id) }))
+    .filter(r => (!q || r.x.name.includes(q) || (r.x.username || '').toLowerCase().includes(ql) || (r.x.phone || '').includes(q))
+      && (filter === 'all' || (filter === 'debt' ? r.d > 0 : r.s.k === filter)))
+    .sort((a, b) => rank[a.s.k] - rank[b.s.k] || (a.x.expires || '9').localeCompare(b.x.expires || '9'));
+  const shown = rows.slice(0, 300);
+  $('#list').innerHTML = shown.length ? shown.map(r => `<button class="row" data-sid="${esc(r.x.id)}"><span class="av" style="background:hsl(${hue(r.x.name)} 55% 45%)">${esc([...r.x.name.trim()][0] || '؟')}</span><span class="who"><b>${esc(r.x.name)}</b><small>${r.x.username ? '<span dir="ltr">' + esc(r.x.username) + '</span> · ' : ''}${r.p ? esc(r.p.name) : 'بلا نوع اشتراك'}${r.x.expires ? ' · ينتهي ' + esc(fdate(r.x.expires)) : ''}</small></span><span class="end"><span class="pill p-${r.s.k}">${esc(r.s.t)}</span>${r.d > 0 ? `<span class="debt">عليه ${esc(fmt(r.d))}</span>` : r.d < 0 ? `<span class="nod">له رصيد ${esc(fmt(r.d))}</span>` : '<span class="nod">لا دين</span>'}</span></button>`).join('')
+    + (rows.length > 300 ? `<div class="empty">يُعرض أول 300 من ${rows.length}. استخدم البحث للوصول للباقي.</div>` : '')
+    : `<div class="empty">${SUBS.length ? 'لا يوجد مشتركون مطابقون.' : 'لا يوجد مشتركون بعد. اضغط «+ مشترك جديد».'}</div>`;
+}
+function msgFor(x) {
+  const d = debt(x.id), s = stat(x); let m = `مرحباً ${x.name}،`;
+  if (x.expires) m += s.k === 'exp' ? ` اشتراك الإنترنت انتهى بتاريخ ${fdate(x.expires)}.` : ` اشتراك الإنترنت ينتهي بتاريخ ${fdate(x.expires)}.`;
+  if (d > 0) m += ` المتبقي بذمتك ${fmt(d)}.`;
+  return m + ' شكراً لك.';
+}
+const kName = { act: 'تفعيل', pay: 'تسديد', debt: 'دين' };
+function renderSub() {
+  const x = sub(openId); if (!x) { closeAll(); return; }
+  const s = stat(x), d = debt(x.id), p = pkg(x.package_id), wa = waNum(x.phone);
+  const tx = TX.filter(t => t.subscriber_id === x.id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+  $('#psB').innerHTML = `<div class="ph"><div><h2>${esc(x.name)}</h2><small>${x.username ? '<span dir="ltr">' + esc(x.username) + '</span>' : ''}${x.username && x.phone ? ' · ' : ''}${x.phone ? '<span dir="ltr">' + esc(x.phone) + '</span>' : ''}</small></div><button class="x" data-close aria-label="إغلاق">×</button></div>
+  <div class="info"><div><small>الاشتراك ${p ? '· ' + esc(p.name) : ''}</small><b class="pill p-${s.k}" style="font-size:15px">${esc(s.t)}</b><small>${x.expires ? 'ينتهي ' + esc(fdate(x.expires)) : 'لم يُفعّل بعد'}</small></div>
+  <div><small>الدين</small><b style="color:${d > 0 ? 'var(--r)' : 'var(--g)'}">${d > 0 ? esc(fmt(d)) : d < 0 ? 'له ' + esc(fmt(d)) : 'لا يوجد'}</b></div></div>
+  <div class="acts"><button class="btn bb" data-do="act">تفعيل اشتراك</button><button class="btn bg" data-do="pay">تسديد</button><button class="btn br" data-do="debt">إضافة دين</button></div>
+  <div class="links">
+   ${x.username ? `<button class="btn bo" id="cpU">نسخ اسم المستخدم</button>` : ''}
+   <button class="btn bo${x.username ? '' : ' w'}" id="cpM">نسخ رسالة تذكير</button>
+   ${wa ? `<a class="btn bo w" href="https://wa.me/${wa}?text=${encodeURIComponent(msgFor(x))}" target="_blank" rel="noopener">إرسال تذكير على واتساب</a>` : ''}
+  </div>
+  ${x.note ? `<p class="hint">${esc(x.note)}</p>` : ''}
+  <div class="hist"><h3>سجل الحركات</h3>${tx.length ? tx.map(t => `<div class="tx"><div><span class="k-${t.kind}">${kName[t.kind]}</span>${t.note ? ' — ' + esc(t.note) : ''}<small>${esc(fdate(t.date))}</small></div><b class="k-${t.kind}">${t.kind === 'pay' ? '−' : '+'} ${esc(fmt(t.amount))}</b><button class="del" data-del="${esc(t.id)}" aria-label="حذف الحركة">×</button></div>`).join('') : '<p class="nod">لا توجد حركات بعد.</p>'}</div>
+  <div class="foot"><button class="ed" data-edit>تعديل البيانات</button><button class="dp" id="dp">حذف المشترك</button></div>`;
+}
+function render() { if (!CFG) return; renderTop(); renderList(); if (openId && !$('#ps').hidden) renderSub(); }
+
+// ---------- التنقل ----------
+function openSub(id) { openId = id; show('#ps'); renderSub(); if (location.hash !== '#s-' + id) history.replaceState(null, '', '#s-' + id); }
+function closeAll() { hideAll(); openId = null; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+function back() { if (openId && sub(openId)) openSub(openId); else closeAll(); }
+function fromHash() { const m = location.hash.match(/^#s-([0-9a-f-]{36})$/); if (m && sub(m[1])) openSub(m[1]); }
+const pkOpts = sel => PK.map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}${p.price ? ' — ' + esc(fmt(p.price)) : ''}</option>`).join('') || '<option value="">أضف نوع اشتراك من الإعدادات</option>';
+function busy(form, on) { const b = form.querySelector('[type=submit]'); if (b) b.disabled = on; }
+
+// ---------- الدخول ----------
+function setTab(t) {
+  authTab = t; $$('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === t));
+  $('#auB').textContent = t === 'in' ? 'دخول' : 'إنشاء الحساب';
+  $('#auP').autocomplete = t === 'in' ? 'current-password' : 'new-password';
+  $('#auTrial').hidden = t === 'in'; $('#auErr').textContent = ''; $('#auOk').textContent = '';
+}
+const authMsg = m => /invalid login/i.test(m) ? 'الإيميل أو كلمة السر غير صحيحة.' : /already registered|already been registered/i.test(m) ? 'هذا الإيميل مسجّل مسبقاً، سجّل الدخول.' : /email not confirmed/i.test(m) ? 'افتح رسالة التأكيد في بريدك أولاً.' : /password/i.test(m) ? 'كلمة السر يجب أن تكون 6 أحرف على الأقل.' : m;
+$('#auF').addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target, email = $('#auE').value.trim(), password = $('#auP').value;
+  $('#auErr').textContent = ''; $('#auOk').textContent = ''; busy(f, true);
+  try {
+    if (authTab === 'in') {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { $('#auErr').textContent = authMsg(error.message); return; }
+      ME = data.user; await loadProfile();
+    } else {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (error) { $('#auErr').textContent = authMsg(error.message); return; }
+      if (data.session) { ME = data.user; await loadProfile(); }
+      else $('#auOk').textContent = 'تم إنشاء الحساب. افتح الرسالة اللي وصلت لبريدك لتأكيده، ثم سجّل الدخول.';
+    }
+  } finally { busy(f, false); }
+});
+$('#auForgot').addEventListener('click', async () => {
+  const email = $('#auE').value.trim();
+  if (!email) { $('#auErr').textContent = 'اكتب إيميلك أولاً ثم اضغط «نسيت كلمة السر».'; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) $('#auErr').textContent = authMsg(error.message); else $('#auOk').textContent = 'أرسلنا رابط تغيير كلمة السر إلى بريدك.';
+});
+$('#rsF').addEventListener('submit', async e => {
+  e.preventDefault(); busy(e.target, true);
+  const { error } = await sb.auth.updateUser({ password: $('#rsP').value });
+  busy(e.target, false);
+  if (error) { $('#rsErr').textContent = authMsg(error.message); return; }
+  toast('تم تغيير كلمة السر'); boot();
+});
+async function logout() { await sb.auth.signOut(); ME = PROFILE = CFG = null; PK = SUBS = TX = []; closeAll(); screen('auth'); }
+sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') screen('reset'); });
+
+// ---------- مشترك: إضافة / تعديل ----------
+function openSubForm(id) {
+  editId = id || null; const x = id ? sub(id) : null;
+  $('#sT').textContent = x ? 'تعديل ' + x.name : 'مشترك جديد'; $('#sE').textContent = '';
+  $('#sN').value = x ? x.name : ''; $('#sP').value = x ? x.phone : ''; $('#sU').value = x ? x.username : '';
+  $('#sK').innerHTML = pkOpts(x ? x.package_id : (PK[0] || {}).id); $('#sX').value = x && x.expires ? x.expires : ''; $('#sO').value = x ? x.note : '';
+  show('#ss'); setTimeout(() => $('#sN').focus(), 60);
+}
+$('#sF').addEventListener('submit', async e => {
+  e.preventDefault(); const name = $('#sN').value.trim(); if (!name) { $('#sE').textContent = 'اكتب اسم المشترك.'; return; }
+  const v = { name, phone: $('#sP').value.trim(), username: $('#sU').value.trim(), package_id: $('#sK').value || null, expires: $('#sX').value || null, note: $('#sO').value.trim() };
+  busy(e.target, true);
+  const r = editId ? await sb.from('subscribers').update(v).eq('id', editId).select().single() : await sb.from('subscribers').insert(v).select().single();
+  busy(e.target, false);
+  if (r.error) return fail(r.error);
+  if (editId) Object.assign(sub(editId), r.data); else SUBS.push(r.data);
+  render(); openSub(r.data.id); toast('تم حفظ المشترك');
+});
+
+// ---------- تفعيل ----------
+function aCalc() {
+  const x = sub(openId), amt = K($('#aA').value) || 0, paid = $('#aP').value === '' ? amt : (K($('#aP').value) || 0);
+  const start = $('#aS').value || today(), end = addM(start, aMonths), rest = amt - paid;
+  $('#aC').innerHTML = `الانتهاء الجديد: <b>${esc(fdate(end))}</b><br>${rest > 0 ? `يُضاف دين: <b style="color:var(--r)">${esc(fmt(rest))}</b>` : rest < 0 ? `دفع زيادة تُخصم من دينه: <b style="color:var(--g)">${esc(fmt(rest))}</b>` : 'مدفوع بالكامل'}${debt(x.id) > 0 ? ` · دينه الحالي ${esc(fmt(debt(x.id)))}` : ''}`;
+}
+function aPrice() { const p = pkg($('#aK').value); $('#aA').value = p && p.price ? k(p.price * aMonths) : ''; $('#aP').value = ''; aCalc(); }
+function openAct() {
+  const x = sub(openId); aMonths = 1; $('#aT').textContent = 'تفعيل اشتراك — ' + x.name; $('#aE').textContent = '';
+  $('#aK').innerHTML = pkOpts(x.package_id); $$('#aM [data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === '1'));
+  $('#aS').value = x.expires && daysLeft(x.expires) >= 0 ? x.expires : today(); aPrice(); show('#as');
+}
+$('#aK').addEventListener('change', aPrice);
+['#aA', '#aP', '#aS'].forEach(s => $(s).addEventListener('input', aCalc));
+$('#aF').addEventListener('submit', async e => {
+  e.preventDefault(); const x = sub(openId), amt = K($('#aA').value), paid = $('#aP').value === '' ? amt : K($('#aP').value);
+  if (!(amt > 0)) { $('#aE').textContent = 'اكتب سعر التفعيل بالألف، مثلاً 35.'; return; }
+  if (isNaN(paid) || paid < 0) { $('#aE').textContent = 'المبلغ المدفوع غير صحيح.'; return; }
+  const p = pkg($('#aK').value), dt = today(), start = $('#aS').value || dt, end = addM(start, aMonths);
+  const rows = [{ subscriber_id: x.id, kind: 'act', amount: amt, months: aMonths, date: dt, note: (p ? p.name + ' · ' : '') + $('#aM [aria-pressed=true]').textContent + ' · حتى ' + fdate(end) }];
+  if (paid > 0) rows.push({ subscriber_id: x.id, kind: 'pay', amount: paid, date: dt, note: 'مع التفعيل' });
+  busy(e.target, true);
+  const r1 = await sb.from('transactions').insert(rows).select();
+  if (r1.error) { busy(e.target, false); return fail(r1.error); }
+  TX.push(...r1.data);
+  const r2 = await sb.from('subscribers').update({ expires: end, package_id: p ? p.id : x.package_id }).eq('id', x.id).select().single();
+  busy(e.target, false);
+  if (r2.error) { render(); return fail(r2.error); }
+  Object.assign(x, r2.data); render(); openSub(x.id); toast('تم التفعيل حتى ' + fdate(end));
+});
+
+// ---------- تسديد / دين ----------
+function mCalc() { const x = sub(openId), a = K($('#mA').value) || 0, d = debt(x.id), nd = mMode === 'pay' ? d - a : d + a; $('#mC').innerHTML = `الدين الحالي ${esc(fmt(d))} ← بعد الحفظ <b>${nd < 0 ? 'له ' + esc(fmt(nd)) : esc(fmt(nd))}</b>`; }
+function openMoney(mode) {
+  mMode = mode; const x = sub(openId), d = debt(x.id);
+  $('#mT').textContent = (mode === 'pay' ? 'تسديد — ' : 'إضافة دين — ') + x.name; $('#mE').textContent = '';
+  $('#mA').value = mode === 'pay' && d > 0 ? k(d) : ''; $('#mD').value = today(); $('#mO').value = ''; $('#mO').placeholder = mode === 'pay' ? 'نقداً، تحويل…' : 'راوتر، كيبل، تمديد…';
+  $('#mB').className = 'btn ' + (mode === 'pay' ? 'bg' : 'br'); $('#mB').textContent = mode === 'pay' ? 'حفظ التسديد' : 'حفظ الدين';
+  mCalc(); show('#ms'); setTimeout(() => $('#mA').focus(), 60);
+}
+$('#mA').addEventListener('input', mCalc);
+$('#mF').addEventListener('submit', async e => {
+  e.preventDefault(); const a = K($('#mA').value); if (!(a > 0)) { $('#mE').textContent = 'اكتب مبلغاً أكبر من صفر.'; return; }
+  busy(e.target, true);
+  const r = await sb.from('transactions').insert({ subscriber_id: openId, kind: mMode, amount: a, date: $('#mD').value || today(), note: $('#mO').value.trim() }).select().single();
+  busy(e.target, false);
+  if (r.error) return fail(r.error);
+  TX.push(r.data); render(); openSub(openId); toast(mMode === 'pay' ? 'تم حفظ التسديد' : 'تمت إضافة الدين');
+});
+
+// ---------- الإعدادات ----------
+let cPk = [];
+function drawPk() { $('#cK').innerHTML = cPk.map((p, i) => `<div class="pkr"><input data-pn="${i}" value="${esc(p.name)}" placeholder="Economy" aria-label="نوع الاشتراك"><div class="kin" dir="ltr"><input data-pp="${i}" value="${esc(p.price === '' ? '' : k(p.price))}" inputmode="decimal" aria-label="السعر بالألف" placeholder="35"><span>,000</span></div><button type="button" class="del" data-pdel="${i}" aria-label="حذف">×</button></div>`).join(''); }
+function openCfg() { cPk = PK.map(p => ({ ...p })); drawPk(); $('#cD').value = CFG.soon_days; $('#cE').textContent = ''; renderPlan(); show('#cs'); }
+$('#cK').addEventListener('input', e => { const t = e.target; if (t.dataset.pn) cPk[t.dataset.pn].name = t.value; if (t.dataset.pp) cPk[t.dataset.pp].price = K(t.value) || 0; });
+$('#cF').addEventListener('submit', async e => {
+  e.preventDefault(); busy(e.target, true);
+  const keep = cPk.filter(p => String(p.name).trim()).map((p, i) => ({ ...p, name: String(p.name).trim(), price: Number(p.price) || 0, sort: i + 1 }));
+  const removed = PK.filter(p => !keep.some(x => x.id === p.id));
+  const errs = [];
+  for (const p of removed) { const r = await sb.from('packages').delete().eq('id', p.id); if (r.error) errs.push(r.error); }
+  for (const p of keep) {
+    const r = p.id ? await sb.from('packages').update({ name: p.name, price: p.price, sort: p.sort }).eq('id', p.id) : await sb.from('packages').insert({ name: p.name, price: p.price, sort: p.sort });
+    if (r.error) errs.push(r.error);
+  }
+  const soon = Math.max(0, Math.min(30, parseInt($('#cD').value, 10) || 0));
+  const r = await sb.from('agent_settings').update({ soon_days: soon, updated_at: new Date().toISOString() }).eq('owner', ME.id);
+  if (r.error) errs.push(r.error);
+  busy(e.target, false);
+  await loadData();
+  if (errs.length) return fail(errs[0]);
+  back(); toast('تم حفظ الإعدادات');
+});
+async function setCompany(co) {
+  if (CFG.company === co) return; CFG.company = co; renderCo();
+  const r = await sb.from('agent_settings').update({ company: co }).eq('owner', ME.id); if (r.error) fail(r.error);
+}
+function openLogin() {
+  const co = CFG.company || 'earth', c = cred[ME.id + ':' + co] || {};
+  $('#lT').textContent = 'معلومات الدخول — ' + CO[co];
+  $('#lU').value = co === 'sas' ? CFG.sas_url : CFG.earth_url; $('#lN').value = c.u || ''; $('#lP').value = c.p || '';
+  $('#lP').type = 'password'; $('#lS').textContent = 'إظهار'; $('#lE').textContent = ''; show('#ls');
+}
+function saveCred() { try { localStorage.setItem(CKEY, JSON.stringify(cred)); return true; } catch (e) { return false; } }
+$('#lF').addEventListener('submit', async e => {
+  e.preventDefault(); const co = CFG.company || 'earth', url = $('#lU').value.trim();
+  if (url && !httpsOnly(url)) { $('#lE').textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
+  cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value }; const ok = saveCred();
+  const col = co === 'sas' ? 'sas_url' : 'earth_url';
+  if (CFG[col] !== url) { CFG[col] = url; const r = await sb.from('agent_settings').update({ [col]: url }).eq('owner', ME.id); if (r.error) fail(r.error); }
+  hideAll(); renderCo(); toast(ok ? 'تم حفظ معلومات الدخول على هذا الجهاز' : 'تعذّر الحفظ على هذا الجهاز');
+});
+
+// ---------- حذف مع تراجع ----------
+async function delTx(id) {
+  const old = TX.find(x => x.id === id); if (!old) return;
+  const r = await sb.from('transactions').delete().eq('id', id); if (r.error) return fail(r.error);
+  TX = TX.filter(x => x.id !== id); render();
+  toast('حُذفت الحركة', async () => { const r2 = await sb.from('transactions').insert(old).select().single(); if (r2.error) return fail(r2.error); TX.push(r2.data); render(); });
+}
+async function delSub(id) {
+  const x = sub(id), txs = TX.filter(t => t.subscriber_id === id);
+  const r = await sb.from('subscribers').delete().eq('id', id); if (r.error) return fail(r.error);
+  SUBS = SUBS.filter(s => s.id !== id); TX = TX.filter(t => t.subscriber_id !== id); closeAll(); render();
+  toast('حُذف ' + x.name, async () => {
+    const r1 = await sb.from('subscribers').insert(x).select().single(); if (r1.error) return fail(r1.error); SUBS.push(r1.data);
+    if (txs.length) { const r2 = await sb.from('transactions').insert(txs).select(); if (r2.error) return fail(r2.error); TX.push(...r2.data); }
+    render();
+  });
+}
+
+// ---------- رسائل ----------
+function toast(t, u) { undo = u || null; $('#tstT').textContent = t; $('#tstU').hidden = !u; $('#tst').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $('#tst').hidden = true; undo = null; }, 5000); }
+const copy = (t, ok) => navigator.clipboard.writeText(t).then(() => toast(ok), () => toast('تعذّر النسخ'));
+
+// ---------- النقرات ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.tab) { setTab(t.dataset.tab); return; }
+  if (t.matches('[data-close]')) { if (t.closest('#ps') || !openId) closeAll(); else back(); return; }
+  if (t.dataset.co) { setCompany(t.dataset.co); return; }
+  if (t.dataset.f) { filter = filter === t.dataset.f && t.closest('.cnt') ? 'all' : t.dataset.f; renderList(); if (t.closest('.cnt')) $('#list').scrollIntoView({ behavior: 'smooth' }); return; }
+  if (t.dataset.sid) { openSub(t.dataset.sid); return; }
+  if (t.dataset.do) { ({ act: openAct, pay: () => openMoney('pay'), debt: () => openMoney('debt') })[t.dataset.do](); return; }
+  if (t.dataset.m) { aMonths = +t.dataset.m; $$('#aM [data-m]').forEach(b => b.setAttribute('aria-pressed', b === t)); aPrice(); return; }
+  if (t.dataset.del) { delTx(t.dataset.del); return; }
+  if (t.dataset.pdel) { cPk.splice(+t.dataset.pdel, 1); drawPk(); return; }
+  if (t.hasAttribute('data-edit')) { openSubForm(openId); return; }
+  const c = CFG && cred[ME.id + ':' + (CFG.company || 'earth')] || {};
+  switch (t.id) {
+    case 'addS': openId = null; openSubForm(null); return;
+    case 'cfgB': openCfg(); return;
+    case 'cKA': cPk.push({ id: '', name: '', price: '' }); drawPk(); $('#cK').lastElementChild.querySelector('input').focus(); return;
+    case 'cpU': copy(sub(openId).username, 'نُسخ اسم المستخدم'); return;
+    case 'cpM': copy(msgFor(sub(openId)), 'نُسخت رسالة التذكير'); return;
+    case 'edL': openLogin(); return;
+    case 'cpLU': copy(c.u || '', 'نُسخ اسم الدخول'); return;
+    case 'cpLP': copy(c.p || '', 'نُسخت كلمة السر'); return;
+    case 'lS': { const p = $('#lP'); p.type = p.type === 'password' ? 'text' : 'password'; t.textContent = p.type === 'password' ? 'إظهار' : 'إخفاء'; return; }
+    case 'lD': delete cred[ME.id + ':' + (CFG.company || 'earth')]; saveCred(); hideAll(); renderCo(); toast('مُسحت معلومات الدخول'); return;
+    case 'cOut': case 'lkO': logout(); return;
+    case 'lkR': loadProfile(); return;
+    case 'tstU': { const u = undo; undo = null; $('#tst').hidden = true; if (u) u(); return; }
+    case 'dp': if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = 'اضغط مرة ثانية للتأكيد'; return; } delSub(openId); return;
+  }
+});
+$$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeAll(); }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+$('#q').addEventListener('input', e => { q = e.target.value.trim(); renderList(); });
+// عند الرجوع للتطبيق بعد دقيقة: نحدّث البيانات ونعيد فحص الاشتراك
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ME && Date.now() - lastLoad > 60000 && $('#ss').hidden && $('#as').hidden && $('#ms').hidden && $('#cs').hidden) loadProfile(); });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+boot().catch(err => { toast('تعذّر الاتصال: ' + err.message); screen('auth'); });
+})();

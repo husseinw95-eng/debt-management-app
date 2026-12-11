@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a5cff">
+<meta name="robots" content="noindex">
+<title>لوحة المطوّر — تفعيل الوكلاء</title>
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.ag{border-bottom:1px solid var(--line);padding:14px 2px}
+.ag .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.ag b{font-size:16px;word-break:break-all}.ag small{color:var(--mute);display:block;font-size:13px}
+.ag .b{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ag .b button{min-height:42px;border-radius:10px;padding:4px 12px;font-weight:600;border:1.5px solid var(--line);background:none}
+.ag .b .p{background:#0a5cff;border-color:#0a5cff;color:#fff}
+.ag .b .s{color:var(--r)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.stats div{background:rgba(255,255,255,.12);border-radius:12px;padding:10px}.stats b{display:block;font-size:22px}.stats small{font-size:12.5px;opacity:.9}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<section id="auth" class="gate" hidden><div class="gcard">
+ <h1>لوحة المطوّر</h1><p>دخول بحساب المطوّر فقط.</p>
+ <form id="auF"><label for="auE">البريد الإلكتروني</label><input id="auE" type="email" dir="ltr" autocomplete="email" required>
+ <label for="auP">كلمة السر</label><input id="auP" type="password" dir="ltr" autocomplete="current-password" required>
+ <div class="err" id="auErr"></div><button class="btn bb" style="width:100%" type="submit">دخول</button></form>
+</div></section>
+
+<div id="app" hidden>
+<header class="band top"><div class="wrap">
+ <div class="hd"><h1>تفعيل الوكلاء</h1><button class="gear" id="out">تسجيل خروج</button></div>
+ <div class="stats"><div><b id="sAll">0</b><small>كل الوكلاء</small></div><div><b id="sTr">0</b><small>تجريبي</small></div><div><b id="sPd">0</b><small>مفعّل</small></div><div><b id="sEx">0</b><small>منتهي / موقوف</small></div></div>
+</div></header>
+<main class="band"><div class="wrap">
+ <div class="tools"><input class="srch" id="q" type="search" placeholder="ابحث بالإيميل…" aria-label="بحث" dir="ltr">
+ <div class="flt" role="group"><button data-f="all" aria-pressed="true">الكل</button><button data-f="trial" aria-pressed="false">تجريبي</button><button data-f="paid" aria-pressed="false">مفعّل</button><button data-f="off" aria-pressed="false">منتهي / موقوف</button></div></div>
+ <div id="list" style="margin-top:12px"><div class="load">جارٍ التحميل…</div></div>
+</div></main>
+</div>
+<div class="toast" id="tst" hidden><span id="tstT"></span><button id="tstU" hidden></button></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
