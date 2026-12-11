@@ -144,10 +144,19 @@
   <label for="lN">اسم الدخول</label><input id="lN" dir="ltr" autocapitalize="off" spellcheck="false">
   <label for="lP">كلمة السر</label>
   <div class="kin" dir="ltr"><input id="lP" type="password" autocomplete="new-password"><button type="button" class="del" id="lS" style="width:auto;padding:0 6px;font-size:14px">إظهار</button></div>
-  <p class="hint">اسم الدخول وكلمة السر يُحفظان على هذا الجهاز فقط، ولا يُرفعان إلى السيرفر.</p>
+  <p class="hint">اسم الدخول وكلمة السر يُحفظان على هذا الجهاز فقط. عند جلب مشتركين SAS يمرّان عبر سيرفر التطبيق إلى لوحة SAS مباشرة بدون أن يُخزّنا.</p>
   <div class="err" id="lE"></div>
   <div class="foot" style="margin-top:4px"><button class="btn bb" type="submit">حفظ</button><button class="btn bo" type="button" id="lD">مسح</button></div>
  </form>
+</div></div>
+
+<!-- مشتركين SAS -->
+<div class="sheet" id="xs" hidden><div class="pan" role="dialog" aria-modal="true">
+ <div class="ph"><div><h2>مشتركين SAS</h2><small id="xsInfo"></small></div><button class="x" data-close aria-label="إغلاق">×</button></div>
+ <div class="tools" style="margin-top:10px"><input class="srch" id="xq" type="search" placeholder="ابحث باسم المستخدم أو الاسم…" dir="auto" aria-label="بحث في SAS"></div>
+ <button class="btn bb" id="xAll" style="width:100%;margin-top:8px">استيراد كل المعروضين وغير الموجودين بالدفتر</button>
+ <div id="xList" class="list"></div>
+ <button class="btn bo" id="xMore" style="width:100%;margin-top:10px" hidden>تحميل المزيد</button>
 </div></div>
 
 <div class="toast" id="tst" hidden><span id="tstT"></span><button id="tstU">تراجع</button></div>

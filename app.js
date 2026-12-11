@@ -132,12 +132,12 @@ function stat(x) {
 
 // ---------- العرض ----------
 function renderCo() {
-  const co = CFG.company || 'earth', url = httpsOnly(co === 'sas' ? CFG.sas_url : CFG.earth_url), c = cred[ME.id + ':' + co] || {};
+  const co = CFG.company || 'earth', c = cred[ME.id + ':' + co] || {};
   $$('[data-co]').forEach(b => b.setAttribute('aria-pressed', b.dataset.co === co));
-  const open = url ? `<a class="wb f" href="${esc(url)}" target="_blank" rel="noopener">فتح لوحة ${CO[co]}</a>` : '';
+  const sasBtn = co === 'sas' && c.u && c.p && httpsOnly(CFG.sas_url) ? '<button class="wb f" id="xOpen">مشتركين SAS</button>' : '';
   $('#coB').innerHTML = c.u
-    ? `<div class="cou">محفوظ: الدخول باسم <b dir="ltr">${esc(c.u)}</b></div>${open}<button class="wb" id="cpLU">نسخ اسم الدخول</button>${c.p ? '<button class="wb" id="cpLP">نسخ كلمة السر</button>' : ''}<button class="wb" id="edL">تعديل</button>`
-    : `${open}<button class="wb${open ? '' : ' f'}" id="edL">حفظ معلومات الدخول</button>`;
+    ? `<div class="cou">محفوظ: الدخول باسم <b dir="ltr">${esc(c.u)}</b></div>${sasBtn}<button class="wb" id="cpLU">نسخ اسم الدخول</button>${c.p ? '<button class="wb" id="cpLP">نسخ كلمة السر</button>' : ''}<button class="wb" id="edL">تعديل</button>`
+    : `<button class="wb f" id="edL">حفظ معلومات الدخول</button>`;
 }
 function renderTop() {
   renderCo();
@@ -331,6 +331,7 @@ async function setCompany(co) {
 function openLogin() {
   const co = CFG.company || 'earth', c = cred[ME.id + ':' + co] || {};
   $('#lT').textContent = 'معلومات الدخول — ' + CO[co];
+  $('#lU').placeholder = co === 'sas' ? 'https://portal.example.com' : 'https://…';
   $('#lU').value = co === 'sas' ? CFG.sas_url : CFG.earth_url; $('#lN').value = c.u || ''; $('#lP').value = c.p || '';
   $('#lP').type = 'password'; $('#lS').textContent = 'إظهار'; $('#lE').textContent = ''; show('#ls');
 }
@@ -342,7 +343,56 @@ $('#lF').addEventListener('submit', async e => {
   const col = co === 'sas' ? 'sas_url' : 'earth_url';
   if (CFG[col] !== url) { CFG[col] = url; const r = await sb.from('agent_settings').update({ [col]: url }).eq('owner', ME.id); if (r.error) fail(r.error); }
   hideAll(); renderCo(); toast(ok ? 'تم حفظ معلومات الدخول على هذا الجهاز' : 'تعذّر الحفظ على هذا الجهاز');
+  if (co === 'sas' && url && cred[ME.id + ':sas'].p) { toast('جارٍ فحص الاتصال بـ SAS…'); const r = await sasCall('test'); if (r) toast('تم الاتصال بـ SAS بنجاح ✓'); }
 });
+
+
+// ---------- SAS Radius ----------
+let X = { rows: [], page: 0, last: 1, search: '', busy: false };
+async function sasCall(action, params) {
+  const c = cred[ME.id + ':sas'] || {};
+  const { data, error } = await sb.functions.invoke('sas', { body: { url: CFG.sas_url, username: c.u, password: c.p, action, params: params || {} } });
+  if (error) {
+    let m = error.message;
+    try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {}
+    if (/Failed to send|FunctionsFetchError|404/i.test(m)) m = 'دالة SAS غير منشورة على Supabase بعد';
+    toast(m); return null;
+  }
+  if (data && data.error) { toast(data.error); return null; }
+  return data;
+}
+const sasName = r => ((r.firstname || '') + ' ' + (r.lastname || '')).trim() || r.name || r.username;
+const sasProfile = r => (r.profile_details && r.profile_details.name) || r.profile_name || r.profile || '';
+const sasExp = r => { const e = String(r.expiration || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(e) ? e : null; };
+const inBook = r => SUBS.some(s => s.username && r.username && s.username.toLowerCase() === String(r.username).toLowerCase());
+function openSas() { X = { rows: [], page: 0, last: 1, search: '', busy: false }; $('#xq').value = ''; $('#xList').innerHTML = ''; show('#xs'); loadSas(1); }
+async function loadSas(page) {
+  if (X.busy) return; X.busy = true;
+  $('#xsInfo').textContent = 'جارٍ الاتصال بـ SAS…'; $('#xMore').hidden = true;
+  const r = await sasCall('users', { page, count: 50, search: X.search });
+  X.busy = false;
+  if (!r) { $('#xsInfo').textContent = 'تعذّر الجلب'; return; }
+  X.rows = page === 1 ? r.rows : X.rows.concat(r.rows); X.page = r.page; X.last = r.last;
+  $('#xsInfo').textContent = `${r.total} مشترك في SAS · معروض ${X.rows.length}`;
+  $('#xMore').hidden = X.page >= X.last;
+  renderSas();
+}
+function renderSas() {
+  $('#xList').innerHTML = X.rows.length ? X.rows.map((r, i) => {
+    const e = sasExp(r), st = e ? stat({ expires: e }) : { k: 'none', t: 'بدون تاريخ' }, have = inBook(r), p = sasProfile(r);
+    return `<div class="row" style="cursor:default"><span class="av" style="background:hsl(${hue(sasName(r))} 55% 45%)">${esc([...sasName(r)][0] || '؟')}</span><span class="who"><b>${esc(sasName(r))}</b><small><span dir="ltr">${esc(r.username)}</span>${p ? ' · ' + esc(p) : ''}${e ? ' · ينتهي ' + esc(fdate(e)) : ''}</small></span><span class="end"><span class="pill p-${st.k}">${esc(st.t)}</span>${have ? '<span class="nod">بالدفتر ✓</span>' : `<button class="wb" style="color:var(--top);border-color:var(--line);min-height:30px;font-size:12.5px" data-imp="${i}">+ للدفتر</button>`}</span></div>`;
+  }).join('') : '<div class="empty">لا يوجد مشتركون.</div>';
+}
+async function importSas(list) {
+  list = list.filter(r => r.username && !inBook(r));
+  if (!list.length) { toast('كلهم موجودين بالدفتر'); return; }
+  const rows = list.map(r => { const p = sasProfile(r).toLowerCase(), pk = PK.find(x => x.name.toLowerCase() === p);
+    return { name: sasName(r), username: String(r.username), phone: String(r.phone || r.mobile || ''), expires: sasExp(r), package_id: pk ? pk.id : null, note: 'من SAS' }; });
+  const res = await sb.from('subscribers').insert(rows).select();
+  if (res.error) return fail(res.error);
+  SUBS.push(...res.data); render(); renderSas(); toast('تمت إضافة ' + res.data.length + ' مشترك للدفتر');
+}
+let xqT; $('#xq').addEventListener('input', e => { clearTimeout(xqT); xqT = setTimeout(() => { X.search = e.target.value.trim(); loadSas(1); }, 600); });
 
 // ---------- حذف مع تراجع ----------
 async function delTx(id) {
@@ -377,6 +427,7 @@ document.addEventListener('click', e => {
   if (t.dataset.do) { ({ act: openAct, pay: () => openMoney('pay'), debt: () => openMoney('debt') })[t.dataset.do](); return; }
   if (t.dataset.m) { aMonths = +t.dataset.m; $$('#aM [data-m]').forEach(b => b.setAttribute('aria-pressed', b === t)); aPrice(); return; }
   if (t.dataset.del) { delTx(t.dataset.del); return; }
+  if (t.dataset.imp) { importSas([X.rows[+t.dataset.imp]]); return; }
   if (t.dataset.pdel) { cPk.splice(+t.dataset.pdel, 1); drawPk(); return; }
   if (t.hasAttribute('data-edit')) { openSubForm(openId); return; }
   const c = CFG && cred[ME.id + ':' + (CFG.company || 'earth')] || {};
@@ -387,6 +438,9 @@ document.addEventListener('click', e => {
     case 'cpU': copy(sub(openId).username, 'نُسخ اسم المستخدم'); return;
     case 'cpM': copy(msgFor(sub(openId)), 'نُسخت رسالة التذكير'); return;
     case 'edL': openLogin(); return;
+    case 'xOpen': openSas(); return;
+    case 'xMore': loadSas(X.page + 1); return;
+    case 'xAll': importSas(X.rows); return;
     case 'cpLU': copy(c.u || '', 'نُسخ اسم الدخول'); return;
     case 'cpLP': copy(c.p || '', 'نُسخت كلمة السر'); return;
     case 'lS': { const p = $('#lP'); p.type = p.type === 'password' ? 'text' : 'password'; t.textContent = p.type === 'password' ? 'إظهار' : 'إخفاء'; return; }
@@ -401,7 +455,7 @@ $$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s)
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
 $('#q').addEventListener('input', e => { q = e.target.value.trim(); renderList(); });
 // عند الرجوع للتطبيق بعد دقيقة: نحدّث البيانات ونعيد فحص الاشتراك
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ME && Date.now() - lastLoad > 60000 && $('#ss').hidden && $('#as').hidden && $('#ms').hidden && $('#cs').hidden) loadProfile(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ME && Date.now() - lastLoad > 60000 && $('#ss').hidden && $('#as').hidden && $('#ms').hidden && $('#cs').hidden && $('#xs').hidden && $('#ls').hidden) loadProfile(); });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 boot().catch(err => { toast('تعذّر الاتصال: ' + err.message); screen('auth'); });
