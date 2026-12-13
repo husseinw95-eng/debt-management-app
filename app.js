@@ -358,7 +358,7 @@ async function sasCall(action, params, quiet) {
   if (error) {
     let m = error.message;
     try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {}
-    if (/Failed to send|FunctionsFetchError|404/i.test(m)) m = 'دالة SAS غير منشورة على Supabase بعد';
+    if (/Failed to send/i.test(m)) m = 'انقطع الاتصال بدالة SAS قبل الرد (' + (error.name || '') + '). افتح Logs الدالة على Supabase.';
     lastSasErr = m; if (!quiet) toast(m); return null;
   }
   if (data && data.error) { lastSasErr = data.error; if (!quiet) toast(data.error); return null; }
