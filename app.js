@@ -99,6 +99,7 @@ async function loadData() {
   lastLoad = Date.now();
   render();
   fromHash();
+  if (Date.now() - lastSync > 5 * 60000) syncSas();
 }
 // الحركات قد تتجاوز حد الصفحة (1000)، نجلبها على دفعات
 async function fetchAll(table) {
@@ -131,13 +132,9 @@ function stat(x) {
 }
 
 // ---------- العرض ----------
+let curCo = 'sas';
 function renderCo() {
-  const co = CFG.company || 'earth', c = cred[ME.id + ':' + co] || {};
-  $$('[data-co]').forEach(b => b.setAttribute('aria-pressed', b.dataset.co === co));
-  const sasBtn = co === 'sas' && c.u && c.p && httpsOnly(CFG.sas_url) ? '<button class="wb f" id="xOpen">مشتركين SAS</button>' : '';
-  $('#coB').innerHTML = c.u
-    ? `<div class="cou">محفوظ: الدخول باسم <b dir="ltr">${esc(c.u)}</b></div>${sasBtn}<button class="wb" id="cpLU">نسخ اسم الدخول</button>${c.p ? '<button class="wb" id="cpLP">نسخ كلمة السر</button>' : ''}<button class="wb" id="edL">تعديل</button>`
-    : `<button class="wb f" id="edL">حفظ معلومات الدخول</button>`;
+  $$('[data-login]').forEach(b => { const c = cred[ME.id + ':' + b.dataset.login] || {}; b.classList.toggle('on', !!(c.u && c.p)); });
 }
 function renderTop() {
   renderCo();
@@ -328,37 +325,43 @@ async function setCompany(co) {
   if (CFG.company === co) return; CFG.company = co; renderCo();
   const r = await sb.from('agent_settings').update({ company: co }).eq('owner', ME.id); if (r.error) fail(r.error);
 }
-function openLogin() {
-  const co = CFG.company || 'earth', c = cred[ME.id + ':' + co] || {};
-  $('#lT').textContent = 'معلومات الدخول — ' + CO[co];
-  $('#lU').placeholder = co === 'sas' ? 'https://portal.example.com' : 'https://…';
-  $('#lU').value = co === 'sas' ? CFG.sas_url : CFG.earth_url; $('#lN').value = c.u || ''; $('#lP').value = c.p || '';
+function openLogin(co, edit) {
+  curCo = co || curCo; const c = cred[ME.id + ':' + curCo] || {}, url = curCo === 'sas' ? CFG.sas_url : CFG.earth_url;
+  $('#lT').textContent = CO[curCo];
+  const logged = !!(c.u && c.p) && !edit;
+  $('#lIn').hidden = !logged; $('#lF').hidden = logged;
+  $('#lWho').textContent = c.u || ''; $('#lUrl').textContent = url || '';
+  $('#lSync').hidden = curCo !== 'sas';
+  $('#lNote').textContent = curCo === 'sas' ? (lastSync ? 'آخر مزامنة: ' + new Date(lastSync).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : 'المشتركون يتزامنون تلقائياً كل ما تفتح التطبيق.') : 'الربط المباشر بإيرثلنك غير متوفر حالياً؛ معلوماتك محفوظة هنا للنسخ فقط.';
+  $('#lU').value = url || ''; $('#lU').placeholder = curCo === 'sas' ? 'https://portal.example.com' : 'https://admin.earthlink.iq';
+  $('#lN').value = c.u || ''; $('#lP').value = c.p || '';
   $('#lP').type = 'password'; $('#lS').textContent = 'إظهار'; $('#lE').textContent = ''; show('#ls');
 }
 function saveCred() { try { localStorage.setItem(CKEY, JSON.stringify(cred)); return true; } catch (e) { return false; } }
 $('#lF').addEventListener('submit', async e => {
-  e.preventDefault(); const co = CFG.company || 'earth', url = $('#lU').value.trim();
+  e.preventDefault(); const co = curCo, url = $('#lU').value.trim();
   if (url && !httpsOnly(url)) { $('#lE').textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
   cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value }; const ok = saveCred();
   const col = co === 'sas' ? 'sas_url' : 'earth_url';
   if (CFG[col] !== url) { CFG[col] = url; const r = await sb.from('agent_settings').update({ [col]: url }).eq('owner', ME.id); if (r.error) fail(r.error); }
   hideAll(); renderCo(); toast(ok ? 'تم حفظ معلومات الدخول على هذا الجهاز' : 'تعذّر الحفظ على هذا الجهاز');
-  if (co === 'sas' && url && cred[ME.id + ':sas'].p) { toast('جارٍ فحص الاتصال بـ SAS…'); const r = await sasCall('test'); if (r) toast('تم الاتصال بـ SAS بنجاح ✓'); }
+  if (co === 'sas' && url && cred[ME.id + ':sas'].p) syncSas(true);
 });
 
 
 // ---------- SAS Radius ----------
 let X = { rows: [], page: 0, last: 1, search: '', busy: false };
-async function sasCall(action, params) {
+let lastSasErr = '';
+async function sasCall(action, params, quiet) {
   const c = cred[ME.id + ':sas'] || {};
   const { data, error } = await sb.functions.invoke('sas', { body: { url: CFG.sas_url, username: c.u, password: c.p, action, params: params || {} } });
   if (error) {
     let m = error.message;
     try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {}
     if (/Failed to send|FunctionsFetchError|404/i.test(m)) m = 'دالة SAS غير منشورة على Supabase بعد';
-    toast(m); return null;
+    lastSasErr = m; if (!quiet) toast(m); return null;
   }
-  if (data && data.error) { toast(data.error); return null; }
+  if (data && data.error) { lastSasErr = data.error; if (!quiet) toast(data.error); return null; }
   return data;
 }
 const sasName = r => ((r.firstname || '') + ' ' + (r.lastname || '')).trim() || r.name || r.username;
@@ -394,6 +397,47 @@ async function importSas(list) {
 }
 let xqT; $('#xq').addEventListener('input', e => { clearTimeout(xqT); xqT = setTimeout(() => { X.search = e.target.value.trim(); loadSas(1); }, 600); });
 
+
+let syncing = false, lastSync = 0;
+function setSync(t, hideAfter) { const el = $('#sync'); el.textContent = t; el.hidden = !t; clearTimeout(setSync.t); if (hideAfter) setSync.t = setTimeout(() => el.hidden = true, hideAfter); }
+function sasRow(r) { const p = sasProfile(r).toLowerCase(), pk = PK.find(x => x.name.toLowerCase() === p);
+  return { name: sasName(r), username: String(r.username), phone: String(r.phone || r.mobile || ''), expires: sasExp(r), package_id: pk ? pk.id : null, note: 'من SAS' }; }
+async function syncSas(manual) {
+  const c = cred[ME.id + ':sas'] || {};
+  if (!c.u || !c.p || !httpsOnly(CFG.sas_url) || syncing) return;
+  syncing = true; setSync('جارٍ مزامنة مشتركين SAS…');
+  try {
+    let all = [], page = 1, last = 1;
+    do {
+      const r = await sasCall('users', { page, count: 100 }, true);
+      if (!r) { setSync('تعذّرت مزامنة SAS: ' + lastSasErr, manual ? 0 : 8000); if (manual) toast(lastSasErr); return; }
+      all = all.concat(r.rows); last = r.last || 1; page++;
+    } while (page <= last && page <= 60);
+    const byU = new Map(SUBS.filter(s => s.username).map(s => [s.username.toLowerCase(), s]));
+    const ins = [], upd = [];
+    for (const r of all) {
+      if (!r.username) continue;
+      const ex = byU.get(String(r.username).toLowerCase()), e = sasExp(r);
+      if (!ex) ins.push(sasRow(r));
+      else if (e && ex.expires !== e) upd.push([ex.id, { expires: e }]);
+    }
+    for (let i = 0; i < ins.length; i += 200) {
+      const res = await sb.from('subscribers').insert(ins.slice(i, i + 200)).select();
+      if (res.error) { fail(res.error); break; }
+      SUBS.push(...res.data);
+    }
+    for (let i = 0; i < upd.length; i += 10) {
+      await Promise.all(upd.slice(i, i + 10).map(async ([id, v]) => {
+        const res = await sb.from('subscribers').update(v).eq('id', id).select().single();
+        if (!res.error) Object.assign(sub(id), res.data);
+      }));
+    }
+    lastSync = Date.now(); render();
+    setSync(`SAS: ${all.length} مشترك · ${ins.length} جديد · ${upd.length} تاريخ محدّث`, 6000);
+    if (manual) toast('تمت المزامنة ✓');
+  } finally { syncing = false; }
+}
+
 // ---------- حذف مع تراجع ----------
 async function delTx(id) {
   const old = TX.find(x => x.id === id); if (!old) return;
@@ -421,7 +465,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.tab) { setTab(t.dataset.tab); return; }
   if (t.matches('[data-close]')) { if (t.closest('#ps') || !openId) closeAll(); else back(); return; }
-  if (t.dataset.co) { setCompany(t.dataset.co); return; }
+  if (t.dataset.login) { openLogin(t.dataset.login); return; }
   if (t.dataset.f) { filter = filter === t.dataset.f && t.closest('.cnt') ? 'all' : t.dataset.f; renderList(); if (t.closest('.cnt')) $('#list').scrollIntoView({ behavior: 'smooth' }); return; }
   if (t.dataset.sid) { openSub(t.dataset.sid); return; }
   if (t.dataset.do) { ({ act: openAct, pay: () => openMoney('pay'), debt: () => openMoney('debt') })[t.dataset.do](); return; }
@@ -430,21 +474,24 @@ document.addEventListener('click', e => {
   if (t.dataset.imp) { importSas([X.rows[+t.dataset.imp]]); return; }
   if (t.dataset.pdel) { cPk.splice(+t.dataset.pdel, 1); drawPk(); return; }
   if (t.hasAttribute('data-edit')) { openSubForm(openId); return; }
-  const c = CFG && cred[ME.id + ':' + (CFG.company || 'earth')] || {};
+  const c = CFG && cred[ME.id + ':' + curCo] || {};
   switch (t.id) {
     case 'addS': openId = null; openSubForm(null); return;
     case 'cfgB': openCfg(); return;
     case 'cKA': cPk.push({ id: '', name: '', price: '' }); drawPk(); $('#cK').lastElementChild.querySelector('input').focus(); return;
     case 'cpU': copy(sub(openId).username, 'نُسخ اسم المستخدم'); return;
     case 'cpM': copy(msgFor(sub(openId)), 'نُسخت رسالة التذكير'); return;
-    case 'edL': openLogin(); return;
+    case 'edL': openLogin(curCo); return;
+    case 'lEdit': openLogin(curCo, true); return;
+    case 'lSync': hideAll(); syncSas(true); return;
+    case 'lOut': delete cred[ME.id + ':' + curCo]; saveCred(); hideAll(); renderCo(); toast('تم تسجيل الخروج من ' + CO[curCo]); return;
     case 'xOpen': openSas(); return;
     case 'xMore': loadSas(X.page + 1); return;
     case 'xAll': importSas(X.rows); return;
     case 'cpLU': copy(c.u || '', 'نُسخ اسم الدخول'); return;
     case 'cpLP': copy(c.p || '', 'نُسخت كلمة السر'); return;
     case 'lS': { const p = $('#lP'); p.type = p.type === 'password' ? 'text' : 'password'; t.textContent = p.type === 'password' ? 'إظهار' : 'إخفاء'; return; }
-    case 'lD': delete cred[ME.id + ':' + (CFG.company || 'earth')]; saveCred(); hideAll(); renderCo(); toast('مُسحت معلومات الدخول'); return;
+    case 'lD': delete cred[ME.id + ':' + curCo]; saveCred(); hideAll(); renderCo(); toast('مُسحت معلومات الدخول'); return;
     case 'cOut': case 'lkO': logout(); return;
     case 'lkR': loadProfile(); return;
     case 'tstU': { const u = undo; undo = null; $('#tst').hidden = true; if (u) u(); return; }

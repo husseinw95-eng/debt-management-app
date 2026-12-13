@@ -167,3 +167,10 @@ form input,form select{min-height:42px;padding:6px 10px;border-radius:10px}
 .stats{gap:6px!important}.stats b{font-size:18px!important}
 .ag{padding:10px 2px!important}.ag b{font-size:14px!important}
 .ag .b button{min-height:36px!important;font-size:13px!important;padding:3px 10px!important}
+
+/* دوائر الشركات */
+.hdr{display:flex;gap:8px;align-items:center}
+.coin{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:14px;position:relative;display:grid;place-items:center;padding:0}
+.coin i{position:absolute;bottom:-1px;left:-1px;width:11px;height:11px;border-radius:50%;background:#8d97ab;border:2px solid #0a5cff}
+.coin.on i{background:#2fd08a}
+.sync{font-size:12px;margin-top:8px;opacity:.9}
