@@ -174,3 +174,10 @@ form input,form select{min-height:42px;padding:6px 10px;border-radius:10px}
 .coin i{position:absolute;bottom:-1px;left:-1px;width:11px;height:11px;border-radius:50%;background:#8d97ab;border:2px solid #0a5cff}
 .coin.on i{background:#2fd08a}
 .sync{font-size:12px;margin-top:8px;opacity:.9}
+
+/* هيكل التحميل */
+.sk,.skt{background:linear-gradient(90deg,var(--card) 25%,var(--line) 50%,var(--card) 75%);background-size:200% 100%;animation:sh 1.2s infinite linear}
+.sk{height:52px;border-radius:12px;margin:10px 0}
+.skt{display:inline-block;width:150px;height:30px;border-radius:10px;background:linear-gradient(90deg,rgba(255,255,255,.12) 25%,rgba(255,255,255,.28) 50%,rgba(255,255,255,.12) 75%);background-size:200% 100%}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+.plan:empty{display:none}

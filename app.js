@@ -34,7 +34,7 @@ let cred = {}; try { cred = JSON.parse(localStorage.getItem(CKEY) || '{}') || {}
 const CO = { earth: 'إيرثلنك', sas: 'SAS Radius' };
 
 // ---------- الشاشات ----------
-function screen(id) { for (const s of ['boot', 'auth', 'reset', 'locked', 'app']) $('#' + s).hidden = s !== id; if (id !== 'app') hideAll(); }
+function screen(id) { for (const s of ['auth', 'reset', 'locked', 'app']) $('#' + s).hidden = s !== id; if (id !== 'app') hideAll(); }
 function hideAll() { $$('.sheet').forEach(s => s.hidden = true); }
 function show(id) { hideAll(); $(id).hidden = false; }
 
@@ -48,12 +48,26 @@ function access(p) {
   return { ok: false, why: pu ? 'paid_over' : 'trial_over' };
 }
 
+const CACHE = () => 'isp-cache-' + (ME && ME.id);
+let cacheT;
+function saveCache() {
+  if (!ME || !CFG) return;
+  clearTimeout(cacheT);
+  cacheT = setTimeout(() => { try { localStorage.setItem(CACHE(), JSON.stringify({ p: PROFILE, cfg: CFG, pk: PK, subs: SUBS, tx: TX })); } catch (e) {} }, 800);
+}
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { screen('auth'); return; }
   ME = session.user;
+  // عرض آخر بيانات محفوظة فوراً، ثم التحديث من السيرفر
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE()) || 'null');
+    if (c && c.p && access(c.p).ok) { PROFILE = c.p; CFG = c.cfg; PK = c.pk || []; SUBS = c.subs || []; TX = c.tx || []; renderPlan(); render(); }
+  } catch (e) {}
   await loadProfile();
 }
+// إذا ما في جلسة محفوظة أصلاً، نعرض شاشة الدخول فوراً بدون انتظار
+try { if (!Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k))) screen('auth'); } catch (e) {}
 
 async function loadProfile() {
   const { data, error } = await sb.from('profiles').select('*').eq('id', ME.id).maybeSingle();
@@ -179,7 +193,7 @@ function renderSub() {
   <div class="hist"><h3>سجل الحركات</h3>${tx.length ? tx.map(t => `<div class="tx"><div><span class="k-${t.kind}">${kName[t.kind]}</span>${t.note ? ' — ' + esc(t.note) : ''}<small>${esc(fdate(t.date))}</small></div><b class="k-${t.kind}">${t.kind === 'pay' ? '−' : '+'} ${esc(fmt(t.amount))}</b><button class="del" data-del="${esc(t.id)}" aria-label="حذف الحركة">×</button></div>`).join('') : '<p class="nod">لا توجد حركات بعد.</p>'}</div>
   <div class="foot"><button class="ed" data-edit>تعديل البيانات</button><button class="dp" id="dp">حذف المشترك</button></div>`;
 }
-function render() { if (!CFG) return; renderTop(); renderList(); if (openId && !$('#ps').hidden) renderSub(); }
+function render() { if (!CFG) return; renderTop(); renderList(); if (openId && !$('#ps').hidden) renderSub(); saveCache(); }
 
 // ---------- التنقل ----------
 function openSub(id) { openId = id; show('#ps'); renderSub(); if (location.hash !== '#s-' + id) history.replaceState(null, '', '#s-' + id); }
@@ -226,7 +240,7 @@ $('#rsF').addEventListener('submit', async e => {
   if (error) { $('#rsErr').textContent = authMsg(error.message); return; }
   toast('تم تغيير كلمة السر'); boot();
 });
-async function logout() { await sb.auth.signOut(); ME = PROFILE = CFG = null; PK = SUBS = TX = []; closeAll(); screen('auth'); }
+async function logout() { try { localStorage.removeItem(CACHE()); } catch (e) {} await sb.auth.signOut(); ME = PROFILE = CFG = null; PK = SUBS = TX = []; closeAll(); screen('auth'); }
 sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') screen('reset'); });
 
 // ---------- مشترك: إضافة / تعديل ----------

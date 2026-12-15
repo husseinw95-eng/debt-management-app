@@ -14,9 +14,6 @@
 </head>
 <body>
 
-<!-- ===== شاشة التحميل ===== -->
-<section id="boot" class="gate"><div class="gcard"><h1>ديون مشتركي الإنترنت</h1><p>جارٍ التحميل…</p></div></section>
-
 <!-- ===== شاشة الدخول ===== -->
 <section id="auth" class="gate" hidden><div class="gcard">
  <h1>ديون مشتركي الإنترنت</h1>
@@ -50,7 +47,7 @@
 </div></section>
 
 <!-- ===== التطبيق ===== -->
-<div id="app" hidden>
+<div id="app">
 <header class="band top"><div class="wrap">
  <div class="hd">
   <div><h1>ديون مشتركي الإنترنت</h1><span class="plan" id="plan"></span></div>
@@ -61,7 +58,7 @@
   </div>
  </div>
  <div class="sync" id="sync" hidden></div>
- <div class="big" id="tot"></div><div class="bigl">مجموع الديون على المشتركين</div>
+ <div class="big" id="tot"><span class="skt"></span></div><div class="bigl">مجموع الديون على المشتركين</div>
  <div class="cnt">
   <button class="c1" data-f="act"><b id="nA">0</b><small>فعّال</small></button>
   <button class="c2" data-f="soon"><b id="nS">0</b><small id="nSl">ينتهي قريباً</small></button>
@@ -73,7 +70,7 @@
   <input class="srch" id="q" type="search" placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف…" aria-label="بحث">
   <div class="flt" role="group" aria-label="تصفية"><button data-f="all" aria-pressed="true">الكل</button><button data-f="debt" aria-pressed="false">عليهم دين</button><button data-f="soon" aria-pressed="false">قريب الانتهاء</button><button data-f="exp" aria-pressed="false">منتهي</button><button data-f="act" aria-pressed="false">فعّال</button></div>
  </div>
- <div class="list" id="list"><div class="load">جارٍ تحميل المشتركين…</div></div>
+ <div class="list" id="list"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
 </div></main>
 <button class="fab" id="addS">+ مشترك جديد</button>
 </div>
