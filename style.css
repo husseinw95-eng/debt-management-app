@@ -334,3 +334,15 @@ form select.aK{margin-top:12px;min-height:48px;font-size:16px;font-weight:600}
 .gwr b{font-size:15px;display:block}.gwr small{font-size:12px;color:var(--mute)}
 .gwr .btn{min-height:38px;min-width:90px;font-size:14px}
 .gwr.done b{color:var(--mute)}
+.hd2 .tl{flex:1}
+#menuB{flex:none}
+.hd2{align-items:flex-start}
+.hd2 .hdr{gap:6px;margin-top:4px}
+.top2 .coin{width:34px;height:34px}
+#menuB{margin-top:4px}
+.tl small{white-space:nowrap}
+.big2{font-size:28px}
+.top2 .plan{display:inline-block;margin-top:2px;white-space:nowrap}
+.imap{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.imap label{font-size:12.5px;font-weight:600;color:var(--mute);margin:0!important;display:block}
+.imap select{width:100%;min-height:38px;margin-top:3px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:4px 8px;font-size:14px;color:var(--ink)}

@@ -31,7 +31,9 @@ let ME = null, PROFILE = null, CFG = null, PK = [], SUBS = [], TX = [], EXP = nu
 let filter = 'all', q = '', openId = null, editId = null, mMode = 'pay', aMonths = 1, undo = null, authTab = 'in', lastLoad = 0;
 const CKEY = 'isp-cred-v1';
 let cred = {}; try { cred = JSON.parse(localStorage.getItem(CKEY) || '{}') || {}; } catch (e) {}
-const CO = { earth: 'إيرثلنك', sas: 'SAS Radius' };
+const CO = { earth: 'إيرثلنك', sas: 'SAS Radius', watani: 'الوطني' };
+const DEF_URL = { earth: 'https://admin.earthlink.iq', watani: 'https://admin.ftth.iq/auth/login', sas: '' };
+const urlOf = co => co === 'sas' ? CFG.sas_url : co === 'earth' ? CFG.earth_url : ((cred[ME.id + ':' + co] || {}).url || DEF_URL[co]);
 
 // ---------- الشاشات ----------
 function screen(id) { for (const s of ['auth', 'reset', 'locked', 'app']) $('#' + s).hidden = s !== id; if (id !== 'app') hideAll(); }
@@ -197,7 +199,7 @@ function renderList() {
   const shown = rows.slice(0, 300);
   $('#list').innerHTML = shown.length ? shown.map(r => `<button class="row" data-sid="${esc(r.x.id)}"><span class="av s-${r.s.k}">${esc([...r.x.name.trim()][0] || '؟')}</span><span class="who"><b>${esc(r.x.name)}</b>${r.d > 0 ? `<small class="dl">عليه ${esc(fmt(r.d))}</small>` : ''}</span><span class="pl s-${r.s.k}">${esc(shortSt(r.x))}</span></button>`).join('')
     + (rows.length > 300 ? `<div class="empty">يُعرض أول 300 من ${rows.length}. استخدم البحث للوصول للباقي.</div>` : '')
-    : `<div class="empty">${SUBS.length ? 'لا يوجد مشتركون مطابقون.' : 'لا يوجد مشتركون بعد. اضغط «+ مشترك جديد».'}</div>`;
+    : `<div class="empty">${SUBS.length ? 'لا يوجد مشتركون مطابقون.' : 'لا يوجد مشتركون بعد. اضغط زر + لإضافة مشترك.'}</div>`;
 }
 function msgFor(x) {
   const d = debt(x.id), s = stat(x); let m = `مرحباً ${x.name}،`;
@@ -390,14 +392,14 @@ async function setCompany(co) {
   const r = await sb.from('agent_settings').update({ company: co }).eq('owner', ME.id); if (r.error) fail(r.error);
 }
 function openLogin(co, edit) {
-  curCo = co || curCo; const c = cred[ME.id + ':' + curCo] || {}, url = curCo === 'sas' ? CFG.sas_url : CFG.earth_url;
+  curCo = co || curCo; const c = cred[ME.id + ':' + curCo] || {}, url = urlOf(curCo);
   $('#lT').textContent = CO[curCo];
   const logged = !!(c.u && c.p) && !edit;
   $('#lIn').hidden = !logged; $('#lF').hidden = logged;
   $('#lWho').textContent = c.u || ''; $('#lUrl').textContent = url || '';
-  $('#lSync').hidden = curCo !== 'sas';
-  $('#lNote').textContent = curCo === 'sas' ? (lastSync ? 'آخر مزامنة: ' + new Date(lastSync).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : 'المشتركون يتزامنون تلقائياً كل ما تفتح التطبيق.') : 'الربط المباشر بإيرثلنك غير متوفر حالياً؛ معلوماتك محفوظة هنا للنسخ فقط.';
-  $('#lU').value = url || ''; $('#lU').placeholder = curCo === 'sas' ? 'https://portal.example.com' : 'https://admin.earthlink.iq';
+  $('#lSync').hidden = curCo !== 'sas'; $('#lGo').hidden = curCo === 'sas' || !httpsOnly(url); $('#lGo').href = httpsOnly(url) || '#';
+  $('#lNote').textContent = curCo === 'sas' ? (lastSync ? 'آخر مزامنة: ' + new Date(lastSync).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : 'المشتركون يتزامنون تلقائياً كل ما تفتح التطبيق.') : 'الربط المباشر بـ' + CO[curCo] + ' غير متوفر حالياً؛ معلوماتك محفوظة هنا للنسخ، وافتح اللوحة من زر «فتح لوحة الشركة».';
+  $('#lU').value = url || ''; $('#lU').placeholder = DEF_URL[curCo] || 'https://portal.example.com';
   $('#lN').value = c.u || ''; $('#lP').value = c.p || '';
   $('#lP').type = 'password'; $('#lS').textContent = 'إظهار'; $('#lE').textContent = ''; show('#ls');
 }
@@ -405,9 +407,10 @@ function saveCred() { try { localStorage.setItem(CKEY, JSON.stringify(cred)); re
 $('#lF').addEventListener('submit', async e => {
   e.preventDefault(); const co = curCo, url = $('#lU').value.trim();
   if (url && !httpsOnly(url)) { $('#lE').textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
-  cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value }; const ok = saveCred();
+  cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value }; if (co === 'watani') cred[ME.id + ':' + co].url = url || DEF_URL.watani;
+  const ok = saveCred();
   const col = co === 'sas' ? 'sas_url' : 'earth_url';
-  if (CFG[col] !== url) { CFG[col] = url; const r = await sb.from('agent_settings').update({ [col]: url }).eq('owner', ME.id); if (r.error) fail(r.error); }
+  if (co !== 'watani' && CFG[col] !== url) { CFG[col] = url; const r = await sb.from('agent_settings').update({ [col]: url }).eq('owner', ME.id); if (r.error) fail(r.error); }
   closeAll(); renderCo(); toast(ok ? 'تم حفظ معلومات الدخول على هذا الجهاز' : 'تعذّر الحفظ على هذا الجهاز');
   if (co === 'sas' && url && cred[ME.id + ':sas'].p) syncSas(true);
 });
@@ -536,7 +539,7 @@ function openDrawer() {
   pl.classList.toggle('warn', a.days <= 2);
   $('#nDev').href = DEV_WA();
   const on = co => { const c = cred[ME.id + ':' + co] || {}; return c.u && c.p ? 'متصل باسم ' + c.u : 'غير مربوط'; };
-  $('#nSasS').textContent = on('sas'); $('#nEarthS').textContent = on('earth');
+  $('#nSasS').textContent = on('sas'); $('#nEarthS').textContent = on('earth'); $('#nWatS').textContent = on('watani');
   show('#drw');
 }
 function openAcc() { renderPlan(); $('#accE').textContent = ME.email; $('#accP').textContent = $('#plan').textContent || '—'; $('#pwN').value = ''; $('#pwE').textContent = ''; show('#acc'); }
@@ -627,6 +630,95 @@ function expExp() {
   csv('المصروفات-' + stamp() + '.csv', ['التاريخ', 'المبلغ (د.ع)', 'ملاحظة'], EXP.slice().sort((a, b) => b.date.localeCompare(a.date)).map(x => [x.date, x.amount, x.note]));
 }
 
+
+// ---------- الاستيراد من إكسل ----------
+let IMP = null;
+const IFIELDS = [
+  ['name', 'الاسم', true, /^(الاسم|اسم المشترك|اسم الزبون|الاسم الكامل|full ?name|name|customer|subscriber|الزبون|المشترك)$|اسم.*(المشترك|الزبون|كامل)|full.?name|customer.?name/i],
+  ['username', 'اسم المستخدم', false, /user.?name|login|اسم المستخدم|اليوزر|يوزر|الحساب|account|^user$|^id$/i],
+  ['phone', 'الهاتف', false, /phone|mobile|tel|هاتف|موبايل|جوال|رقم/i],
+  ['expires', 'تاريخ الانتهاء', false, /expir|end|انتهاء|ينتهي|نهاية|valid/i],
+  ['pkg', 'الباقة', false, /profile|package|plan|service|bundle|باقة|الباقه|الخدمة|نوع الاشتراك|اشتراك/i],
+  ['debt', 'الدين', false, /debt|balance|due|دين|الدين|المتبقي|ذمة|رصيد/i]
+];
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('تعذّر تحميل قارئ الإكسل، تأكد من الإنترنت.')); document.head.appendChild(sc); });
+}
+function openImp() { IMP = null; $('#iF').value = ''; $('#iBody').hidden = true; $('#iE').textContent = ''; show('#imp'); loadXLSX().catch(() => {}); }
+function toISO(v) {
+  if (v == null || v === '') return '';
+  if (v instanceof Date && !isNaN(v)) return iso(v);
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 864e5)); return iso(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); }
+  const t = String(v).trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
+  m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); if (m) return m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]);
+  const d = new Date(t); return isNaN(d) ? '' : iso(d);
+}
+function toAmt(v) { const n = typeof v === 'number' ? v : num(String(v || '').replace(/[^\d.,٠-٩٫-]/g, '')); if (!(n > 0)) return 0; return Math.round(n < 1000 ? n * 1000 : n); }
+$('#iF').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; $('#iE').textContent = '';
+  try {
+    await loadXLSX();
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }).filter(r => r.some(c => String(c).trim() !== ''));
+    if (aoa.length < 2) throw new Error('الملف فارغ أو ما بيه غير سطر العناوين.');
+    const head = aoa[0].map(h => String(h).trim()), rows = aoa.slice(1);
+    const map = {}, used = new Set();
+    for (const [k, , , re] of IFIELDS) { const i = head.findIndex((h, j) => !used.has(j) && re.test(h)); map[k] = i; if (i >= 0) used.add(i); }
+    IMP = { head, rows, map, name: f.name };
+    $('#iFile').innerHTML = `الملف: <b>${esc(f.name)}</b> · ${rows.length} سطر`;
+    $('#iMap').innerHTML = IFIELDS.map(([k, label, req]) => `<label>${esc(label)}${req ? ' *' : ''}<select data-im="${k}"><option value="-1">— بدون —</option>${head.map((h, i) => `<option value="${i}"${map[k] === i ? ' selected' : ''}>${esc(h || 'عمود ' + (i + 1))}</option>`).join('')}</select></label>`).join('');
+    $('#iBody').hidden = false; impSum();
+  } catch (er) { $('#iE').textContent = er.message; $('#iBody').hidden = true; }
+});
+$('#iMap').addEventListener('change', e => { const k = e.target.dataset.im; if (k) { IMP.map[k] = +e.target.value; impSum(); } });
+$('#iUpd').addEventListener('change', () => impSum());
+function impPlan() {
+  const m = IMP.map, g = (r, k) => m[k] >= 0 ? r[m[k]] : '';
+  const byU = new Map(), byN = new Map();
+  for (const x of SUBS) { if (x.username) byU.set(x.username.toLowerCase(), x); byN.set(x.name.trim(), x); }
+  const seen = new Set(), add = [], upd = [];
+  let skip = 0;
+  for (const r of IMP.rows) {
+    const name = String(g(r, 'name') || '').trim(), user = String(g(r, 'username') || '').trim();
+    if (!name && !user) { skip++; continue; }
+    const key = user ? 'u:' + user.toLowerCase() : 'n:' + name; if (seen.has(key)) { skip++; continue; } seen.add(key);
+    const exp = toISO(g(r, 'expires')), pn = String(g(r, 'pkg') || '').trim().toLowerCase();
+    const p = pn ? PK.find(x => x.name.toLowerCase() === pn) || PK.find(x => pn.includes(x.name.toLowerCase())) : null;
+    const ex = user ? byU.get(user.toLowerCase()) : byN.get(name);
+    if (ex) { if ($('#iUpd').checked && exp && exp !== ex.expires) upd.push({ x: ex, exp }); continue; }
+    add.push({ v: { name: name || user, username: user, phone: String(g(r, 'phone') || '').trim(), expires: exp || null, package_id: p ? p.id : null, note: 'مستورد من ' + IMP.name }, debt: toAmt(g(r, 'debt')) });
+  }
+  return { add, upd, skip };
+}
+function impSum() {
+  if (IMP.map.name < 0 && IMP.map.username < 0) { $('#iSum').innerHTML = 'اختار عمود الاسم أو اسم المستخدم.'; return; }
+  const { add, upd, skip } = impPlan(), nd = add.filter(a => a.debt > 0).length;
+  $('#iSum').innerHTML = `جديد: <b>${add.length}</b>${nd ? ` (منهم ${nd} عليهم دين)` : ''} · تحديث تاريخ: <b>${upd.length}</b>${skip ? ` · متجاهل: ${skip}` : ''}${IMP.map.debt >= 0 ? '<br><small>مبالغ الدين الأقل من 1000 تُحسب بالألف (20 = 20,000).</small>' : ''}`;
+  $('#iGo').textContent = add.length || upd.length ? 'استيراد' : 'ماكو شي جديد';
+}
+async function runImp(btn) {
+  if (!IMP || (IMP.map.name < 0 && IMP.map.username < 0)) { $('#iE').textContent = 'اختار عمود الاسم.'; return; }
+  const { add, upd } = impPlan(); if (!add.length && !upd.length) { closeAll(); return; }
+  btn.disabled = true; $('#iE').textContent = '';
+  let nAdd = 0, nUpd = 0;
+  try {
+    for (let i = 0; i < add.length; i += 200) {
+      const part = add.slice(i, i + 200); btn.textContent = `جارٍ الاستيراد… ${i}/${add.length}`;
+      const r = await sb.from('subscribers').insert(part.map(a => a.v)).select();
+      if (r.error) throw r.error;
+      SUBS.push(...r.data); nAdd += r.data.length;
+      const dts = r.data.map((x, j) => part[j].debt > 0 ? { subscriber_id: x.id, kind: 'debt', amount: part[j].debt, date: today(), note: 'دين سابق (استيراد)' } : null).filter(Boolean);
+      if (dts.length) { const r2 = await sb.from('transactions').insert(dts).select(); if (r2.error) throw r2.error; TX.push(...r2.data); }
+    }
+    for (const u of upd) { btn.textContent = `تحديث التواريخ… ${nUpd}/${upd.length}`; const r = await sb.from('subscribers').update({ expires: u.exp }).eq('id', u.x.id); if (r.error) throw r.error; u.x.expires = u.exp; nUpd++; }
+    render(); closeAll(); toast(`تم: ${nAdd} مشترك جديد${nUpd ? ' · ' + nUpd + ' تاريخ محدّث' : ''}`);
+  } catch (er) { render(); $('#iE').textContent = 'توقف الاستيراد بعد ' + nAdd + ' مشترك: ' + (er.message || er); }
+  btn.disabled = false; btn.textContent = 'استيراد';
+}
+
 // ---------- تذكير جماعي ----------
 let gGroup = 'exp';
 const SENTK = () => 'isp-sent-' + (ME && ME.id) + '-' + today();
@@ -651,11 +743,14 @@ document.addEventListener('click', e => {
     case 'nAcc': openAcc(); return;
     case 'nSas': openLogin('sas'); return;
     case 'nEarth': openLogin('earth'); return;
+    case 'nWat': openLogin('watani'); return;
     case 'nCfg': openCfg(); return;
     case 'nRep': openRep(); return;
     case 'nExp': openExp(); return;
     case 'nXls': show('#xls'); return;
     case 'nGw': openGw(); return;
+    case 'nImp': openImp(); return;
+    case 'iGo': runImp(t); return;
     case 'nOut': logout(); return;
     case 'xSubs': expSubs(); return;
     case 'xTx': expTx(); return;
