@@ -27,7 +27,7 @@ const httpsOnly = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).t
 function waNum(ph) { let d = String(ph || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '964' + d.slice(1); return d; }
 
 // ---------- الحالة ----------
-let ME = null, PROFILE = null, CFG = null, PK = [], SUBS = [], TX = [];
+let ME = null, PROFILE = null, CFG = null, PK = [], SUBS = [], TX = [], EXP = null;
 let filter = 'all', q = '', openId = null, editId = null, mMode = 'pay', aMonths = 1, undo = null, authTab = 'in', lastLoad = 0;
 const CKEY = 'isp-cred-v1';
 let cred = {}; try { cred = JSON.parse(localStorage.getItem(CKEY) || '{}') || {}; } catch (e) {}
@@ -136,6 +136,7 @@ async function loadData() {
   render();
   fromHash();
   if (Date.now() - lastSync > 5 * 60000) syncSas();
+  loadExp();
 }
 // الحركات قد تتجاوز حد الصفحة (1000)، نجلبها على دفعات
 async function fetchAll(table) {
@@ -523,6 +524,149 @@ async function delSub(id) {
   });
 }
 
+
+// ---------- القائمة الجانبية ----------
+const DEV_WA = () => 'https://wa.me/' + encodeURIComponent(C.DEV_WHATSAPP || '9647816114427') + '?text=' + encodeURIComponent('مرحباً، أريد التواصل بخصوص تطبيق ديون مشتركي الإنترنت. حسابي: ' + (ME ? ME.email : ''));
+function openDrawer() {
+  const h = new Date().getHours(); $('#dGreet').textContent = h < 12 ? 'صباح الخير' : 'مساء الخير';
+  $('#dMe').textContent = ME.email; $('#dN').textContent = SUBS.length;
+  let tot = 0; for (const x of SUBS) { const d = debt(x.id); if (d > 0) tot += d; } $('#dT').textContent = fmt(tot);
+  renderPlan(); const a = access(PROFILE), pl = $('#dPlan');
+  pl.hidden = a.kind === 'admin'; $('#dPlanT').textContent = $('#plan').textContent; pl.href = DEV_WA();
+  pl.classList.toggle('warn', a.days <= 2);
+  $('#nDev').href = DEV_WA();
+  const on = co => { const c = cred[ME.id + ':' + co] || {}; return c.u && c.p ? 'متصل باسم ' + c.u : 'غير مربوط'; };
+  $('#nSasS').textContent = on('sas'); $('#nEarthS').textContent = on('earth');
+  show('#drw');
+}
+function openAcc() { renderPlan(); $('#accE').textContent = ME.email; $('#accP').textContent = $('#plan').textContent || '—'; $('#pwN').value = ''; $('#pwE').textContent = ''; show('#acc'); }
+$('#pwF').addEventListener('submit', async e => {
+  e.preventDefault(); busy(e.target, true);
+  const r = await sb.auth.updateUser({ password: $('#pwN').value }); busy(e.target, false);
+  if (r.error) { $('#pwE').textContent = authMsg(r.error.message); return; }
+  closeAll(); toast('تم تغيير كلمة السر');
+});
+
+// ---------- الأشهر ----------
+const ym = d => d.slice(0, 7);
+const curYM = () => today().slice(0, 7);
+const shiftYM = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+const fYM = m => pd(m + '-01').toLocaleDateString('ar-IQ-u-nu-latn', { month: 'long', year: 'numeric' });
+
+// ---------- المصروفات ----------
+let expErr = '';
+async function loadExp() {
+  let r; try { r = await sb.from('expenses').select('*').order('date'); } catch (e) { r = { error: e }; }
+  if (r.error) { EXP = null; expErr = /expenses|relation|schema cache|PGRST205|42P01/i.test(r.error.message) ? 'جدول المصروفات غير موجود بعد. شغّل ملف expenses.sql بـ Supabase.' : r.error.message; return; }
+  EXP = r.data; expErr = '';
+}
+let eMonth = curYM();
+function openExp() { eMonth = curYM(); $('#eA').value = ''; $('#eD').value = today(); $('#eN').value = ''; $('#eE').textContent = expErr; drawExp(); show('#exs'); }
+function drawExp() {
+  $('#eM').textContent = fYM(eMonth); $('#eNext').disabled = eMonth >= curYM();
+  const rows = (EXP || []).filter(x => ym(x.date) === eMonth).sort((a, b) => b.date.localeCompare(a.date));
+  const tot = rows.reduce((s, x) => s + x.amount, 0);
+  $('#eList').innerHTML = `<div class="calc">مجموع مصروفات الشهر: <b style="color:var(--r)">${esc(fmt(tot))}</b></div>` + (rows.length ? rows.map(x => `<div class="tx"><div>${esc(x.note || 'مصروف')}<small>${esc(fdate(x.date))}</small></div><b class="k-debt">${esc(fmt(x.amount))}</b><button class="del" data-edel="${esc(x.id)}" aria-label="حذف المصروف">×</button></div>`).join('') : '<p class="nod">لا توجد مصروفات بهذا الشهر.</p>');
+}
+$('#eF').addEventListener('submit', async e => {
+  e.preventDefault(); const a = K($('#eA').value);
+  if (!(a > 0)) { $('#eE').textContent = 'اكتب المبلغ بالألف، مثلاً 50.'; return; }
+  busy(e.target, true);
+  const r = await sb.from('expenses').insert({ amount: a, date: $('#eD').value || today(), note: $('#eN').value.trim() }).select().single();
+  busy(e.target, false);
+  if (r.error) { if (!EXP) { $('#eE').textContent = expErr || r.error.message; return; } return fail(r.error); }
+  (EXP = EXP || []).push(r.data); eMonth = ym(r.data.date); $('#eA').value = ''; $('#eN').value = ''; $('#eE').textContent = ''; drawExp(); toast('أُضيف المصروف');
+});
+async function delExp(id) {
+  const x = (EXP || []).find(e => e.id === id); if (!x) return;
+  const r = await sb.from('expenses').delete().eq('id', id); if (r.error) return fail(r.error);
+  EXP = EXP.filter(e => e.id !== id); drawExp();
+  toast('حُذف المصروف', async () => { const { id: _, ...rest } = x; const r2 = await sb.from('expenses').insert(rest).select().single(); if (!r2.error) { EXP.push(r2.data); drawExp(); } });
+}
+
+// ---------- سجل العمليات والأرباح ----------
+let rMonth = curYM();
+function openRep() { rMonth = curYM(); drawRep(); show('#rep'); }
+function drawRep() {
+  $('#rM').textContent = fYM(rMonth); $('#rNext').disabled = rMonth >= curYM();
+  const tx = TX.filter(t => ym(t.date) === rMonth);
+  let nAct = 0, sAct = 0, sPay = 0, sDebt = 0;
+  for (const t of tx) { if (t.kind === 'act') { nAct++; sAct += t.amount; } else if (t.kind === 'pay') sPay += t.amount; else sDebt += t.amount; }
+  const sExp = (EXP || []).filter(x => ym(x.date) === rMonth).reduce((s, x) => s + x.amount, 0);
+  const net = sPay - sExp;
+  $('#rSum').innerHTML = `
+   <div class="rc c-b"><small>تفعيلات (${nAct})</small><b>${esc(fmt(sAct))}</b></div>
+   <div class="rc c-r"><small>ديون إضافية</small><b>${esc(fmt(sDebt))}</b></div>
+   <div class="rc c-g"><small>المستلم</small><b>${esc(fmt(sPay))}</b></div>
+   <div class="rc c-a"><small>المصروفات</small><b>${EXP ? esc(fmt(sExp)) : '—'}</b></div>
+   <div class="rc rnet ${net < 0 ? 'neg' : ''}"><small>صافي الشهر (المستلم − المصروفات)</small><b>${net < 0 ? '−' : ''}${esc(fmt(net))}</b></div>`;
+  const rows = tx.slice().sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+  $('#rList').innerHTML = rows.length ? rows.slice(0, 300).map(t => { const x = sub(t.subscriber_id); return `<button class="tx txb" data-sid="${esc(t.subscriber_id)}"><div><span class="k-${t.kind}">${kName[t.kind]}</span> · ${esc(x ? x.name : 'مشترك محذوف')}<small>${esc(fdate(t.date))}${t.note ? ' · ' + esc(t.note) : ''}</small></div><b class="k-${t.kind}">${t.kind === 'pay' ? '−' : '+'} ${esc(fmt(t.amount))}</b><span></span></button>`; }).join('') + (rows.length > 300 ? `<p class="nod">يُعرض أول 300 من ${rows.length}.</p>` : '') : '<p class="nod">لا توجد عمليات بهذا الشهر.</p>';
+}
+
+// ---------- التصدير ----------
+function csv(name, head, rows) {
+  const q = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const body = '\ufeff' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
+  const file = new File([body], name, { type: 'text/csv;charset=utf-8' });
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { navigator.share({ files: [file], title: name }).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast('تم تنزيل ' + name);
+}
+const stamp = () => today();
+function expSubs() {
+  csv('المشتركين-' + stamp() + '.csv', ['الاسم', 'اسم المستخدم', 'الهاتف', 'الباقة', 'تاريخ الانتهاء', 'الحالة', 'الدين (د.ع)', 'ملاحظة'],
+    SUBS.map(x => { const p = pkg(x.package_id); return [x.name, x.username, x.phone, p ? p.name : '', x.expires || '', stat(x).t, debt(x.id), x.note]; }));
+}
+function expTx() {
+  csv('العمليات-' + stamp() + '.csv', ['التاريخ', 'المشترك', 'النوع', 'المبلغ (د.ع)', 'ملاحظة'],
+    TX.slice().sort((a, b) => b.date.localeCompare(a.date)).map(t => { const x = sub(t.subscriber_id); return [t.date, x ? x.name : '', kName[t.kind], t.amount, t.note]; }));
+}
+function expExp() {
+  if (!EXP) { toast(expErr || 'المصروفات غير متاحة'); return; }
+  csv('المصروفات-' + stamp() + '.csv', ['التاريخ', 'المبلغ (د.ع)', 'ملاحظة'], EXP.slice().sort((a, b) => b.date.localeCompare(a.date)).map(x => [x.date, x.amount, x.note]));
+}
+
+// ---------- تذكير جماعي ----------
+let gGroup = 'exp';
+const SENTK = () => 'isp-sent-' + (ME && ME.id) + '-' + today();
+let sent = {};
+function openGw() { try { sent = JSON.parse(sessionStorage.getItem(SENTK()) || '{}'); } catch (e) { sent = {}; } drawGw(); show('#gw'); }
+function drawGw() {
+  $$('#gw [data-g]').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === gGroup));
+  const all = SUBS.filter(x => gGroup === 'debt' ? debt(x.id) > 0 : stat(x).k === gGroup);
+  const withP = all.filter(x => waNum(x.phone)), noP = all.length - withP.length;
+  const done = withP.filter(x => sent[x.id]).length;
+  $('#gwInfo').textContent = withP.length ? `أُرسل ${done} من ${withP.length}. اضغط «إرسال» لكل مشترك، ينفتح واتساب برسالة جاهزة، ارسلها وارجع للتطبيق.` + (noP ? ` (${noP} بدون رقم هاتف)` : '') : (all.length ? `كل المشتركين بهذه المجموعة (${all.length}) بدون رقم هاتف.` : 'لا يوجد مشتركون بهذه المجموعة.');
+  $('#gwList').innerHTML = withP.map(x => { const d = debt(x.id); return `<div class="gwr${sent[x.id] ? ' done' : ''}"><div><b>${esc(x.name)}</b><small>${esc(shortSt(x))}${d > 0 ? ' · عليه ' + esc(fmt(d)) : ''}</small></div><a class="btn ${sent[x.id] ? 'bo' : 'bg'}" data-gws="${esc(x.id)}" href="https://wa.me/${waNum(x.phone)}?text=${encodeURIComponent(msgFor(x))}" target="_blank" rel="noopener">${sent[x.id] ? 'أُرسل ✓' : 'إرسال'}</a></div>`; }).join('');
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-gws]');
+  if (a) { sent[a.dataset.gws] = 1; try { sessionStorage.setItem(SENTK(), JSON.stringify(sent)); } catch (er) {} setTimeout(drawGw, 300); return; }
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.g) { gGroup = t.dataset.g; drawGw(); return; }
+  if (t.dataset.edel) { delExp(t.dataset.edel); return; }
+  switch (t.id) {
+    case 'nAcc': openAcc(); return;
+    case 'nSas': openLogin('sas'); return;
+    case 'nEarth': openLogin('earth'); return;
+    case 'nCfg': openCfg(); return;
+    case 'nRep': openRep(); return;
+    case 'nExp': openExp(); return;
+    case 'nXls': show('#xls'); return;
+    case 'nGw': openGw(); return;
+    case 'nOut': logout(); return;
+    case 'xSubs': expSubs(); return;
+    case 'xTx': expTx(); return;
+    case 'xExp': expExp(); return;
+    case 'rPrev': rMonth = shiftYM(rMonth, -1); drawRep(); return;
+    case 'rNext': rMonth = shiftYM(rMonth, 1); drawRep(); return;
+    case 'ePrev': eMonth = shiftYM(eMonth, -1); drawExp(); return;
+    case 'eNext': eMonth = shiftYM(eMonth, 1); drawExp(); return;
+  }
+});
+
 // ---------- رسائل ----------
 function toast(t, u) { undo = u || null; $('#tstT').textContent = t; $('#tstU').hidden = !u; $('#tst').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $('#tst').hidden = true; undo = null; }, 5000); }
 const copy = (t, ok) => navigator.clipboard.writeText(t).then(() => toast(ok), () => toast('تعذّر النسخ'));
@@ -531,7 +675,7 @@ const copy = (t, ok) => navigator.clipboard.writeText(t).then(() => toast(ok), (
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.tab) { setTab(t.dataset.tab); return; }
-  if (t.matches('[data-close]')) { if (t.closest('#ps') || !openId) closeAll(); else back(); return; }
+  if (t.matches('[data-close]')) { if (stack.length > 1) history.back(); else closeAll(); return; }
   if (t.dataset.login) { openLogin(t.dataset.login); return; }
   if (t.dataset.f) { filter = filter === t.dataset.f && t.dataset.f !== 'all' ? 'all' : t.dataset.f; renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (t.dataset.sid) { openSub(t.dataset.sid); return; }
@@ -545,7 +689,7 @@ document.addEventListener('click', e => {
   switch (t.id) {
     case 'aPartB': $('#aPart').hidden = !$('#aPart').hidden; if (!$('#aPart').hidden) $('#aP').focus(); aCalc(); return;
     case 'addS': openId = null; openSubForm(null); return;
-    case 'cfgB': openCfg(); return;
+    case 'menuB': openDrawer(); return;
     case 'cKA': cPk.push({ id: '', name: '', price: '' }); drawPk(); $('#cK').lastElementChild.querySelector('input').focus(); return;
     case 'cpU': copy(sub(openId).username, 'نُسخ اسم المستخدم'); return;
     case 'cpM': copy(msgFor(sub(openId)), 'نُسخت رسالة التذكير'); return;
