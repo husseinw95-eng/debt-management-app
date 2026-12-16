@@ -194,7 +194,7 @@ function renderList() {
       && (filter === 'all' || (filter === 'debt' ? r.d > 0 : r.s.k === filter)))
     .sort((a, b) => rank[a.s.k] - rank[b.s.k] || (a.x.expires || '9').localeCompare(b.x.expires || '9'));
   const shown = rows.slice(0, 300);
-  $('#list').innerHTML = shown.length ? shown.map(r => `<button class="row" data-sid="${esc(r.x.id)}"><span class="av s-${r.s.k}">${esc([...r.x.name.trim()][0] || '؟')}</span><span class="who"><b>${esc(r.x.name)}</b>${r.d > 0 ? `<small class="dl">عليه ${esc(fmt(r.d))}</small>` : ''}</span><span class="st s-${r.s.k}">${esc(shortSt(r.x))}</span></button>`).join('')
+  $('#list').innerHTML = shown.length ? shown.map(r => `<button class="row" data-sid="${esc(r.x.id)}"><span class="av s-${r.s.k}">${esc([...r.x.name.trim()][0] || '؟')}</span><span class="who"><b>${esc(r.x.name)}</b>${r.d > 0 ? `<small class="dl">عليه ${esc(fmt(r.d))}</small>` : ''}</span><span class="pl s-${r.s.k}">${esc(shortSt(r.x))}</span></button>`).join('')
     + (rows.length > 300 ? `<div class="empty">يُعرض أول 300 من ${rows.length}. استخدم البحث للوصول للباقي.</div>` : '')
     : `<div class="empty">${SUBS.length ? 'لا يوجد مشتركون مطابقون.' : 'لا يوجد مشتركون بعد. اضغط «+ مشترك جديد».'}</div>`;
 }
@@ -210,14 +210,13 @@ function renderSub() {
   const s = stat(x), d = debt(x.id), p = pkg(x.package_id), wa = waNum(x.phone);
   const tx = TX.filter(t => t.subscriber_id === x.id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
   const tel = (x.phone || '').replace(/[^\d+]/g, '');
-  $('#psB').innerHTML = `<div class="spx"><button class="x" data-close aria-label="إغلاق">×</button></div>
-  <div class="sp"><span class="av s-${s.k}">${esc([...x.name.trim()][0] || '؟')}</span>
+  $('#psB').innerHTML = `<div class="sph"><button class="x" data-close aria-label="إغلاق">×</button>
    <h2>${esc(x.name)}</h2>
    <div class="sub">${p ? esc(p.name) + ' · ' : ''}${esc(s.t)}${x.expires ? ' · ' + esc(fdate(x.expires)) : ''}</div>
-   ${d > 0 ? `<div class="dbig r">عليه ${esc(fmt(d))}</div>` : d < 0 ? `<div class="dbig g">له رصيد ${esc(fmt(d))}</div>` : '<div class="dbig g">لا يوجد دين</div>'}
+   ${d > 0 ? `<div class="dbig">عليه ${esc(fmt(d))}</div>` : d < 0 ? `<div class="dbig sm">له رصيد ${esc(fmt(d))}</div>` : '<div class="dbig sm">لا يوجد دين</div>'}
    <div class="meta">${x.username ? `<button id="cpU" dir="ltr">${esc(x.username)} ⧉</button>` : ''}${x.phone ? `<span dir="ltr">${esc(x.phone)}</span>` : ''}</div>
   </div>
-  <div class="acts"><button class="btn bb" data-do="act">تفعيل</button><button class="btn bgs" data-do="pay">تسديد</button><button class="btn brs" data-do="debt">دين</button></div>
+  <div class="acts"><button class="btn bb" data-do="act">تفعيل</button><button class="btn bgf" data-do="pay">تسديد</button><button class="btn brf" data-do="debt">دين</button></div>
   <div class="acts2">
    ${wa ? `<a class="btn bo" href="https://wa.me/${wa}?text=${encodeURIComponent(msgFor(x))}" target="_blank" rel="noopener">تذكير واتساب</a>` : `<button class="btn bo" id="cpM">نسخ رسالة تذكير</button>`}
    ${tel ? `<a class="btn bo" href="tel:${esc(tel)}">اتصال</a>` : `<button class="btn bo" data-edit>إضافة رقم</button>`}
