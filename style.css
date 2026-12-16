@@ -181,3 +181,7 @@ form input,form select{min-height:42px;padding:6px 10px;border-radius:10px}
 .skt{display:inline-block;width:150px;height:30px;border-radius:10px;background:linear-gradient(90deg,rgba(255,255,255,.12) 25%,rgba(255,255,255,.28) 50%,rgba(255,255,255,.12) 75%);background-size:200% 100%}
 @keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
 .plan:empty{display:none}
+
+.chk{display:flex!important;gap:10px;align-items:flex-start;background:var(--card);border-radius:12px;padding:10px 12px;margin:12px 0 0!important;font-weight:600;cursor:pointer}
+.chk input{width:20px!important;height:20px;min-height:0!important;margin:2px 0 0;accent-color:#0a5cff;flex:none}
+.chk small{display:block;font-weight:400;color:var(--mute);font-size:12px}

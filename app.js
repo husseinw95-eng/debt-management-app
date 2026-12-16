@@ -266,21 +266,35 @@ $('#sF').addEventListener('submit', async e => {
 function aCalc() {
   const x = sub(openId), amt = K($('#aA').value) || 0, paid = $('#aP').value === '' ? amt : (K($('#aP').value) || 0);
   const start = $('#aS').value || today(), end = addM(start, aMonths), rest = amt - paid;
-  $('#aC').innerHTML = `الانتهاء الجديد: <b>${esc(fdate(end))}</b><br>${rest > 0 ? `يُضاف دين: <b style="color:var(--r)">${esc(fmt(rest))}</b>` : rest < 0 ? `دفع زيادة تُخصم من دينه: <b style="color:var(--g)">${esc(fmt(rest))}</b>` : 'مدفوع بالكامل'}${debt(x.id) > 0 ? ` · دينه الحالي ${esc(fmt(debt(x.id)))}` : ''}`;
+  const viaSas = !$('#aSasW').hidden && $('#aSas').checked;
+  $('#aC').innerHTML = `${viaSas ? 'الانتهاء الجديد: <b>يحدّده SAS</b> (شهر واحد)' : 'الانتهاء الجديد: <b>' + esc(fdate(end)) + '</b>'}<br>${rest > 0 ? `يُضاف دين: <b style="color:var(--r)">${esc(fmt(rest))}</b>` : rest < 0 ? `دفع زيادة تُخصم من دينه: <b style="color:var(--g)">${esc(fmt(rest))}</b>` : 'مدفوع بالكامل'}${debt(x.id) > 0 ? ` · دينه الحالي ${esc(fmt(debt(x.id)))}` : ''}`;
 }
 function aPrice() { const p = pkg($('#aK').value); $('#aA').value = p && p.price ? k(p.price * aMonths) : ''; $('#aP').value = ''; aCalc(); }
 function openAct() {
   const x = sub(openId); aMonths = 1; $('#aT').textContent = 'تفعيل اشتراك — ' + x.name; $('#aE').textContent = '';
   $('#aK').innerHTML = pkOpts(x.package_id); $$('#aM [data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === '1'));
-  $('#aS').value = x.expires && daysLeft(x.expires) >= 0 ? x.expires : today(); aPrice(); show('#as');
+  $('#aS').value = x.expires && daysLeft(x.expires) >= 0 ? x.expires : today();
+  const c = cred[ME.id + ':sas'] || {}, canSas = !!(x.username && c.u && c.p && httpsOnly(CFG.sas_url));
+  $('#aSasW').hidden = !canSas; $('#aSas').checked = canSas; sasMode();
+  aPrice(); show('#as');
 }
 $('#aK').addEventListener('change', aPrice);
+function sasMode() { const on = !$('#aSasW').hidden && $('#aSas').checked; $('#aSW').hidden = on; aCalc(); }
+$('#aSas').addEventListener('change', sasMode);
 ['#aA', '#aP', '#aS'].forEach(s => $(s).addEventListener('input', aCalc));
 $('#aF').addEventListener('submit', async e => {
   e.preventDefault(); const x = sub(openId), amt = K($('#aA').value), paid = $('#aP').value === '' ? amt : K($('#aP').value);
   if (!(amt > 0)) { $('#aE').textContent = 'اكتب سعر التفعيل بالألف، مثلاً 35.'; return; }
   if (isNaN(paid) || paid < 0) { $('#aE').textContent = 'المبلغ المدفوع غير صحيح.'; return; }
-  const p = pkg($('#aK').value), dt = today(), start = $('#aS').value || dt, end = addM(start, aMonths);
+  const p = pkg($('#aK').value), dt = today(), start = $('#aS').value || dt;
+  let end = addM(start, aMonths);
+  const viaSas = !$('#aSasW').hidden && $('#aSas').checked;
+  if (viaSas) {
+    busy(e.target, true); $('#aE').textContent = ''; $('#aC').innerHTML = 'جارٍ التفعيل في SAS…';
+    const rs = await sasCall('activate', { username: x.username, price: amt, collected: true }, true);
+    if (!rs) { busy(e.target, false); aCalc(); $('#aE').textContent = lastSasErr || 'تعذّر التفعيل في SAS'; return; }
+    end = sasExp(rs) || end;
+  }
   const rows = [{ subscriber_id: x.id, kind: 'act', amount: amt, months: aMonths, date: dt, note: (p ? p.name + ' · ' : '') + $('#aM [aria-pressed=true]').textContent + ' · حتى ' + fdate(end) }];
   if (paid > 0) rows.push({ subscriber_id: x.id, kind: 'pay', amount: paid, date: dt, note: 'مع التفعيل' });
   busy(e.target, true);
