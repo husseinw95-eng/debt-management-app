@@ -133,6 +133,11 @@
   <div id="cK"></div>
   <button type="button" class="btn bo" id="cKA" style="width:100%;min-height:44px">+ إضافة نوع اشتراك</button>
   <label for="cD">«قريب الانتهاء» يعني باقي أيام أقل من أو تساوي</label><input id="cD" type="number" min="0" max="30" inputmode="numeric">
+  <label for="cW">رسالة تذكير واتساب</label>
+  <textarea id="cW" rows="5" class="ta"></textarea>
+  <div class="vars"><button type="button" data-var="{الاسم}">الاسم</button><button type="button" data-var="{الحالة}">ينتهي/انتهى</button><button type="button" data-var="{التاريخ}">التاريخ</button><button type="button" data-var="{الأيام}">عدد الأيام</button><button type="button" data-var="{الدين}">الدين</button><button type="button" data-var="{الباقة}">الباقة</button><button type="button" id="cWr">الافتراضية</button></div>
+  <p class="hint">السطر اللي بيه {الدين} ما يطلع إذا المشترك ما عليه دين.</p>
+  <span class="lb">المعاينة</span><div class="wap" id="cWp"></div>
   <div class="err" id="cE"></div>
   <button class="btn bb" style="width:100%;margin-top:6px" type="submit">حفظ الإعدادات</button>
  </form>
@@ -156,10 +161,13 @@
   </div>
  </div>
  <form id="lF" autocomplete="off">
+  <button type="button" class="pickb" id="lPick" hidden><span>الشركة</span><b id="lCo">اختار شركتك</b><i>تغيير ›</i></button>
   <label for="lU">رابط لوحة الشركة</label><input id="lU" dir="ltr" placeholder="https://…">
   <label for="lN">اسم الدخول</label><input id="lN" dir="ltr" autocapitalize="off" spellcheck="false">
   <label for="lP">كلمة السر</label>
   <div class="kin" dir="ltr"><input id="lP" type="password" autocomplete="new-password"><button type="button" class="del" id="lS" style="width:auto;padding:0 6px;font-size:14px">إظهار</button></div>
+  <div class="icow"><label class="btn bo" for="lIco" style="cursor:pointer">تغيير صورة الدائرة</label><button type="button" class="btn bo" id="lIcoD" hidden>رجّع الحرف</button></div>
+  <input type="file" id="lIco" accept="image/*" hidden>
   <p class="hint">اسم الدخول وكلمة السر يُحفظان على هذا الجهاز فقط. عند جلب مشتركين SAS يمرّان عبر سيرفر التطبيق إلى لوحة SAS مباشرة بدون أن يُخزّنا.</p>
   <div class="err" id="lE"></div>
   <div class="foot" style="margin-top:4px"><button class="btn bb" type="submit">حفظ</button><button class="btn bo" type="button" id="lD">مسح</button></div>
@@ -239,6 +247,13 @@
  <div class="ph"><h2>تصدير إلى إكسل</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
  <p class="hint">ينزل ملف يفتح بإكسل أو Google Sheets.</p>
  <div class="links"><button class="btn bb w" id="xSubs">المشتركين وديونهم</button><button class="btn bo w" id="xTx">كل العمليات</button><button class="btn bo w" id="xExp">المصروفات</button></div>
+</div></div>
+
+<!-- قائمة شركات SAS -->
+<div class="sheet" id="sp" hidden><div class="pan" role="dialog" aria-modal="true">
+ <div class="ph"><h2>اختار شركة SAS</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
+ <input class="srch" id="spq" type="search" placeholder="بحث" aria-label="بحث عن شركة" style="width:100%;margin-top:10px">
+ <div id="spList"></div>
 </div></div>
 
 <!-- استيراد -->

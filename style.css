@@ -346,3 +346,16 @@ form select.aK{margin-top:12px;min-height:48px;font-size:16px;font-weight:600}
 .imap{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .imap label{font-size:12.5px;font-weight:600;color:var(--mute);margin:0!important;display:block}
 .imap select{width:100%;min-height:38px;margin-top:3px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:4px 8px;font-size:14px;color:var(--ink)}
+.ta{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font:inherit;font-size:15px;color:var(--ink);resize:vertical;line-height:1.6}
+.vars{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.vars button{border:1px solid var(--line);background:none;border-radius:99px;padding:3px 11px;font-size:12.5px;min-height:30px}
+#cWr{color:var(--r)}
+.wap{background:#dcf8c6;color:#111;border-radius:12px 12px 2px 12px;padding:9px 12px;white-space:pre-wrap;font-size:14px;line-height:1.6}
+.icow{display:flex;gap:6px;margin-top:12px}.icow>*{flex:1}
+.top2 .coin.img{background-size:cover;background-position:center;color:transparent;border:2px solid #fff}
+.pickb{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;text-align:start;color:var(--ink)}
+.pickb span{font-size:13px;color:var(--mute)}.pickb b{flex:1;font-size:15px}.pickb i{font-style:normal;color:var(--hb);font-size:13px;font-weight:700}
+.spr{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 2px;text-align:start;color:var(--ink)}
+.spa{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px;flex:none}
+.spt{flex:1;min-width:0}.spt b{display:block;font-size:15px}.spt small{display:block;color:var(--mute);font-size:12.5px;text-align:right;overflow:hidden;text-overflow:ellipsis}
+.spp{width:30px;height:30px;border-radius:50%;background:var(--hb);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:700;flex:none}

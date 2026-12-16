@@ -23,7 +23,7 @@ const num = s => Number(String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩
 const K = s => { const v = num(s); return isNaN(v) ? NaN : Math.round(v * 1000); };   // 20 → 20,000
 const k = n => n ? String(+(n / 1000).toFixed(3)) : '';                                // 20,000 → 20
 const hue = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
-const httpsOnly = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+const httpsOnly = u => /^https?:\/\/[^\s]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
 function waNum(ph) { let d = String(ph || '').replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '964' + d.slice(1); return d; }
 
 // ---------- الحالة ----------
@@ -173,7 +173,7 @@ function stat(x) {
 // ---------- العرض ----------
 let curCo = 'sas';
 function renderCo() {
-  $$('[data-login]').forEach(b => { const c = cred[ME.id + ':' + b.dataset.login] || {}; b.classList.toggle('on', !!(c.u && c.p)); });
+  $$('[data-login]').forEach(b => { const c = cred[ME.id + ':' + b.dataset.login] || {}, ic = icoOf(b.dataset.login); b.classList.toggle('on', !!(c.u && c.p)); b.classList.toggle('img', !!ic); b.style.backgroundImage = ic ? 'url(' + ic + ')' : ''; });
 }
 function renderTop() {
   renderCo();
@@ -201,11 +201,17 @@ function renderList() {
     + (rows.length > 300 ? `<div class="empty">يُعرض أول 300 من ${rows.length}. استخدم البحث للوصول للباقي.</div>` : '')
     : `<div class="empty">${SUBS.length ? 'لا يوجد مشتركون مطابقون.' : 'لا يوجد مشتركون بعد. اضغط زر + لإضافة مشترك.'}</div>`;
 }
+const DEF_TPL = 'مرحباً {الاسم}،\nاشتراك الإنترنت {الحالة} بتاريخ {التاريخ}.\nالمتبقي بذمتك {الدين}.\nشكراً لك.';
+const TPLK = () => 'isp-watpl-' + (ME && ME.id);
+function waTpl() { let t = CFG && CFG.wa_tpl; if (!t) { try { t = localStorage.getItem(TPLK()); } catch (e) {} } return t || DEF_TPL; }
 function msgFor(x) {
-  const d = debt(x.id), s = stat(x); let m = `مرحباً ${x.name}،`;
-  if (x.expires) m += s.k === 'exp' ? ` اشتراك الإنترنت انتهى بتاريخ ${fdate(x.expires)}.` : ` اشتراك الإنترنت ينتهي بتاريخ ${fdate(x.expires)}.`;
-  if (d > 0) m += ` المتبقي بذمتك ${fmt(d)}.`;
-  return m + ' شكراً لك.';
+  const d = debt(x.id), s = stat(x), p = pkg(x.package_id);
+  return waTpl().split('\n')
+    .filter(l => !(l.includes('{الدين}') && d <= 0) && !(l.includes('{التاريخ}') && !x.expires) && !(l.includes('{الباقة}') && !p))
+    .map(l => l.replace(/\{الاسم\}/g, x.name).replace(/\{الحالة\}/g, s.k === 'exp' ? 'انتهى' : 'ينتهي')
+      .replace(/\{التاريخ\}/g, x.expires ? fdate(x.expires) : '').replace(/\{الدين\}/g, fmt(Math.max(d, 0)))
+      .replace(/\{الباقة\}/g, p ? p.name : '').replace(/\{الأيام\}/g, x.expires ? String(Math.abs(daysLeft(x.expires))) : ''))
+    .join('\n').trim();
 }
 const kName = { act: 'تفعيل', pay: 'تسديد', debt: 'دين' };
 function renderSub() {
@@ -367,7 +373,7 @@ $('#mF').addEventListener('submit', async e => {
 // ---------- الإعدادات ----------
 let cPk = [];
 function drawPk() { $('#cK').innerHTML = cPk.map((p, i) => `<div class="pkr"><input data-pn="${i}" value="${esc(p.name)}" placeholder="Economy" aria-label="نوع الاشتراك"><div class="kin" dir="ltr"><input data-pp="${i}" value="${esc(p.price === '' ? '' : k(p.price))}" inputmode="decimal" aria-label="السعر بالألف" placeholder="35"><span>,000</span></div><button type="button" class="del" data-pdel="${i}" aria-label="حذف">×</button></div>`).join(''); }
-function openCfg() { cPk = PK.map(p => ({ ...p })); drawPk(); $('#cD').value = CFG.soon_days; $('#cE').textContent = ''; renderPlan(); show('#cs'); }
+function openCfg() { cPk = PK.map(p => ({ ...p })); drawPk(); $('#cD').value = CFG.soon_days; $('#cW').value = waTpl(); cwPrev(); $('#cE').textContent = ''; renderPlan(); show('#cs'); }
 $('#cK').addEventListener('input', e => { const t = e.target; if (t.dataset.pn) cPk[t.dataset.pn].name = t.value; if (t.dataset.pp) cPk[t.dataset.pp].price = K(t.value) || 0; });
 $('#cF').addEventListener('submit', async e => {
   e.preventDefault(); busy(e.target, true);
@@ -380,7 +386,10 @@ $('#cF').addEventListener('submit', async e => {
     if (r.error) errs.push(r.error);
   }
   const soon = Math.max(0, Math.min(30, parseInt($('#cD').value, 10) || 0));
-  const r = await sb.from('agent_settings').update({ soon_days: soon, updated_at: new Date().toISOString() }).eq('owner', ME.id);
+  const tpl = $('#cW').value.trim() === DEF_TPL ? '' : $('#cW').value.trim();
+  let r = await sb.from('agent_settings').update({ soon_days: soon, wa_tpl: tpl, updated_at: new Date().toISOString() }).eq('owner', ME.id);
+  if (r.error && /wa_tpl/.test(r.error.message || '')) r = await sb.from('agent_settings').update({ soon_days: soon, updated_at: new Date().toISOString() }).eq('owner', ME.id);
+  try { if (tpl) localStorage.setItem(TPLK(), tpl); else localStorage.removeItem(TPLK()); } catch (er) {}
   if (r.error) errs.push(r.error);
   busy(e.target, false);
   await loadData();
@@ -396,18 +405,19 @@ function openLogin(co, edit) {
   $('#lT').textContent = CO[curCo];
   const logged = !!(c.u && c.p) && !edit;
   $('#lIn').hidden = !logged; $('#lF').hidden = logged;
-  $('#lWho').textContent = c.u || ''; $('#lUrl').textContent = url || '';
+  $('#lWho').textContent = c.u || ''; $('#lUrl').textContent = (c.name ? c.name + ' · ' : '') + (url || '');
   $('#lSync').hidden = curCo !== 'sas'; $('#lGo').hidden = curCo === 'sas' || !httpsOnly(url); $('#lGo').href = httpsOnly(url) || '#';
   $('#lNote').textContent = curCo === 'sas' ? (lastSync ? 'آخر مزامنة: ' + new Date(lastSync).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : 'المشتركون يتزامنون تلقائياً كل ما تفتح التطبيق.') : 'الربط المباشر بـ' + CO[curCo] + ' غير متوفر حالياً؛ معلوماتك محفوظة هنا للنسخ، وافتح اللوحة من زر «فتح لوحة الشركة».';
   $('#lU').value = url || ''; $('#lU').placeholder = DEF_URL[curCo] || 'https://portal.example.com';
+  pickName = c.name || ''; $('#lPick').hidden = curCo !== 'sas'; $('#lCo').textContent = c.name || (url ? 'مخصص' : 'اختار شركتك');
   $('#lN').value = c.u || ''; $('#lP').value = c.p || '';
-  $('#lP').type = 'password'; $('#lS').textContent = 'إظهار'; $('#lE').textContent = ''; show('#ls');
+  $('#lP').type = 'password'; $('#lS').textContent = 'إظهار'; $('#lE').textContent = ''; icoState(); show('#ls');
 }
 function saveCred() { try { localStorage.setItem(CKEY, JSON.stringify(cred)); return true; } catch (e) { return false; } }
 $('#lF').addEventListener('submit', async e => {
   e.preventDefault(); const co = curCo, url = $('#lU').value.trim();
-  if (url && !httpsOnly(url)) { $('#lE').textContent = 'الرابط يجب أن يبدأ بـ https://'; return; }
-  cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value }; if (co === 'watani') cred[ME.id + ':' + co].url = url || DEF_URL.watani;
+  if (url && !httpsOnly(url)) { $('#lE').textContent = 'الرابط يجب أن يبدأ بـ https:// أو http://'; return; }
+  cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value, name: co === 'sas' ? pickName : '' }; if (co === 'watani') cred[ME.id + ':' + co].url = url || DEF_URL.watani;
   const ok = saveCred();
   const col = co === 'sas' ? 'sas_url' : 'earth_url';
   if (co !== 'watani' && CFG[col] !== url) { CFG[col] = url; const r = await sb.from('agent_settings').update({ [col]: url }).eq('owner', ME.id); if (r.error) fail(r.error); }
@@ -631,6 +641,71 @@ function expExp() {
 }
 
 
+// ---------- قائمة شركات SAS ----------
+const SAS_LIST = [
+  ['SAS RAM', 'ak.ram-r.com'], ['إيرثلنك', 'admin.earthlink.iq'], ['أول تيليكوم', 'sas.otto-isp.com'],
+  ['الجزيرة وايرلس', 'sas.jt.iq'], ['الجزيرة', 'ftth.jt.iq'], ['دش نتورك', 'reseller.dishtele.com'],
+  ['فايبر لنك', 'fiber.iq'], ['كيكا نت', 'reseller.giganet.iq'], ['هالة سات', 'admin.halasat-ftth.iq'],
+  ['هرينز', 'sas.hrins.net'], ['IQ', '185.220.115.90'], ['المدار جديد', 'manager.almadarisp.iq'],
+  ['الشمس', 'reseller.shams-tele.com'], ['سكاي لاين', 'admin.skylineiq.com'],
+  ['سوبر سيل 1', 'itpc.scn-wifi.com'], ['سوبر سيل 2', 'itpc2.scn-wifi.com'], ['سوبر سيل 3', 'itpc3.scn-wifi.com'], ['سوبر سيل', '82.129.22.22'],
+  ['تجريبي (SAS demo)', 'demo4.sasradius.com'], ['سوبر نت', 'reseller-supernet.net'], ['TecnOLink', 'tecn0link.net'],
+  ['سوبر راديوس', '45.11.228.146'], ['تلينور', 'sas.telenor-iq.site'], ['Uniquefi', 'admin.uniquefi.net'],
+  ['Spicy WiFi', 'admin.spicywifi.com'], ['أوروك باند', 'reseller.uruktele.com'], ['AMS', '194.147.58.210'],
+  ['عراق سيل', 'sas.iraqcell.iq'], ['نور البداية', 'sas.nbtel.iq'], ['نور البداية سيرفر 1', 's1.nbtel.iq'],
+  ['نور البداية سيرفر 2', 's2.nbtel.iq'], ['نور البداية سيرفر 3', 's3.nbtel.iq'], ['نور البداية سيرفر 6', 'srs878.nbtel.iq'],
+  ['أوبتمم', '212.23.217.20'], ['أوربت جديد', 'sas4.orbit-isp.com'], ['أوربت نتورك', 'sas.orbit-isp.com'],
+  ['كويك نت 1', 'sas-serv1.quicknet-iq.com'], ['كويك نت 2', 'sas-serv2.quicknet-iq.com'], ['كويك نت', '188.72.41.250'],
+  ['كويك نت 3', '188.72.46.242'], ['أوتو الحياة', '176.241.84.234']
+];
+const isIP = h => /^\d+\.\d+\.\d+\.\d+$/.test(h);
+const sasUrl = h => (isIP(h) ? 'http://' : 'https://') + h;
+const PCOL = ['#0a5cff', '#1fa75b', '#e5484d', '#8e44ad', '#f39c12', '#16a085', '#d35400', '#2c3e50'];
+function openPick() { $('#spq').value = ''; drawPick(); show('#sp'); }
+function drawPick() {
+  const q = $('#spq').value.trim().toLowerCase();
+  const rows = SAS_LIST.filter(([n, h]) => !q || n.toLowerCase().includes(q) || h.includes(q));
+  $('#spList').innerHTML = rows.map(([n, h]) => `<button class="spr" data-pick="${esc(h)}" data-pn="${esc(n)}"><span class="spa" style="background:${PCOL[hue(n) % PCOL.length]}">${esc([...n][0])}</span><span class="spt"><b>${esc(n)}</b><small dir="ltr">${esc(h)}</small></span><span class="spp">+</span></button>`).join('')
+    + `<button class="spr" data-pick=""><span class="spa" style="background:#5b6270">✎</span><span class="spt"><b>مخصص</b><small>اكتب رابط لوحتك بنفسك</small></span><span class="spp">+</span></button>`;
+}
+$('#spq').addEventListener('input', drawPick);
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-pick]'); if (!t) return;
+  const h = t.dataset.pick; $('#lU').value = h ? sasUrl(h) : ''; $('#lCo').textContent = h ? t.dataset.pn : 'مخصص';
+  pickName = h ? t.dataset.pn : '';
+  history.back(); setTimeout(() => (h ? $('#lN') : $('#lU')).focus(), 250);
+});
+let pickName = '';
+
+// ---------- معاينة رسالة واتساب ----------
+function cwPrev() {
+  const x = SUBS.find(s => debt(s.id) > 0 && s.expires) || SUBS[0] || { id: '-', name: 'أحمد علي', expires: today(), package_id: PK[0] && PK[0].id };
+  const keep = CFG.wa_tpl; CFG.wa_tpl = $('#cW').value.trim() || DEF_TPL;
+  const m = msgFor(x); CFG.wa_tpl = keep; $('#cWp').textContent = m;
+}
+$('#cW').addEventListener('input', cwPrev);
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.var) { const ta = $('#cW'), i = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, i) + t.dataset.var + ta.value.slice(ta.selectionEnd ?? i); ta.focus(); cwPrev(); }
+  if (t.id === 'cWr') { $('#cW').value = DEF_TPL; cwPrev(); }
+});
+
+// ---------- صورة دائرة الشركة ----------
+const ICOK = co => 'isp-ico-' + (ME && ME.id) + '-' + co;
+function icoOf(co) { try { return localStorage.getItem(ICOK(co)) || ''; } catch (e) { return ''; } }
+$('#lIco').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(); img.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
+    const sc = Math.max(96 / img.width, 96 / img.height), w = img.width * sc, h = img.height * sc;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 96); g.drawImage(img, (96 - w) / 2, (96 - h) / 2, w, h);
+    try { localStorage.setItem(ICOK(curCo), c.toDataURL('image/png')); } catch (er) { toast('تعذّر حفظ الصورة'); }
+    URL.revokeObjectURL(img.src); renderCo(); icoState(); toast('تم تغيير صورة الدائرة');
+  };
+  img.src = URL.createObjectURL(f); e.target.value = '';
+});
+function icoState() { $('#lIcoD').hidden = !icoOf(curCo); }
+
 // ---------- الاستيراد من إكسل ----------
 let IMP = null;
 const IFIELDS = [
@@ -750,6 +825,8 @@ document.addEventListener('click', e => {
     case 'nXls': show('#xls'); return;
     case 'nGw': openGw(); return;
     case 'nImp': openImp(); return;
+    case 'lPick': openPick(); return;
+    case 'lIcoD': try { localStorage.removeItem(ICOK(curCo)); } catch (er) {} renderCo(); icoState(); toast('رجعت الدائرة للحرف'); return;
     case 'iGo': runImp(t); return;
     case 'nOut': logout(); return;
     case 'xSubs': expSubs(); return;
