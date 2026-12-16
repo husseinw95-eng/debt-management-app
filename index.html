@@ -93,16 +93,21 @@
 <div class="sheet" id="as" hidden><div class="pan" role="dialog" aria-modal="true">
  <div class="ph"><h2 id="aT">تفعيل اشتراك</h2><button class="x" data-close aria-label="إغلاق">×</button></div>
  <form id="aF">
-  <label for="aK">نوع الاشتراك</label><select id="aK"></select>
-  <span class="lb" hidden>المدة</span>
-  <div class="mo" id="aM" hidden><button type="button" data-m="1" aria-pressed="true">شهر</button><button type="button" data-m="2" aria-pressed="false">شهرين</button><button type="button" data-m="3" aria-pressed="false">3 أشهر</button><button type="button" data-m="6" aria-pressed="false">6 أشهر</button></div>
-  <div class="two"><div><label for="aA">سعر التفعيل</label><div class="kin" dir="ltr"><input id="aA" inputmode="decimal" placeholder="35" required><span>,000</span></div></div>
-  <div><label for="aP">المدفوع الآن</label><div class="kin" dir="ltr"><input id="aP" inputmode="decimal" placeholder="كامل"><span>,000</span></div></div></div>
+  <label for="aK" class="sr">الباقة</label><select id="aK" class="aK"></select>
+  <input type="hidden" id="aA"><input type="hidden" id="aS">
+  <div id="aM" hidden><button type="button" data-m="1" aria-pressed="true">شهر</button></div>
   <label class="chk" id="aSasW" hidden><input type="checkbox" id="aSas" checked><span>تفعيل في SAS أيضاً<small>يُخصم سعر الباقة من رصيدك في لوحة SAS</small></span></label>
-  <div id="aSW"><label for="aS">يبدأ من</label><input id="aS" type="date" required></div>
+  <div class="ab">
+   <button type="submit" class="abD" data-ab="debt">تفعيل بالدين<small id="abD"></small></button>
+   <button type="submit" class="abP" data-ab="paid">تفعيل ودفع<small id="abP"></small></button>
+  </div>
+  <button type="button" class="link apl" id="aPartB">دفع جزء من المبلغ</button>
+  <div id="aPart" hidden>
+   <div class="kin" dir="ltr"><input id="aP" inputmode="decimal" placeholder="15" aria-label="المبلغ المدفوع"><span>,000</span></div>
+   <button type="submit" class="btn bb" data-ab="part" style="width:100%;margin-top:8px">تفعيل ودفع هذا المبلغ</button>
+  </div>
   <div class="calc" id="aC"></div>
   <div class="err" id="aE"></div>
-  <button class="btn bb" style="width:100%;margin-top:6px" type="submit">تأكيد التفعيل</button>
  </form>
 </div></div>
 

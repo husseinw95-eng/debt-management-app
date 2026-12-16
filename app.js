@@ -233,7 +233,7 @@ function closeAll() { hideAll(); openId = null; if (stack.length) { const n = st
 function back() { if (openId && sub(openId)) openSub(openId); else closeAll(); }
 function fromHash() { const m = location.hash.match(/^#s-([0-9a-f-]{36})$/); if (m && sub(m[1])) openSub(m[1]); }
 const pkOpts = sel => PK.map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}${p.price ? ' — ' + esc(fmt(p.price)) : ''}</option>`).join('') || '<option value="">أضف نوع اشتراك من الإعدادات</option>';
-function busy(form, on) { const b = form.querySelector('[type=submit]'); if (b) b.disabled = on; }
+function busy(form, on) { form.querySelectorAll('[type=submit]').forEach(b => b.disabled = on); }
 
 // ---------- الدخول ----------
 function setTab(t) {
@@ -296,10 +296,11 @@ $('#sF').addEventListener('submit', async e => {
 
 // ---------- تفعيل ----------
 function aCalc() {
-  const x = sub(openId), amt = K($('#aA').value) || 0, paid = $('#aP').value === '' ? amt : (K($('#aP').value) || 0);
-  const start = $('#aS').value || today(), end = addM(start, aMonths), rest = amt - paid;
+  const x = sub(openId), amt = K($('#aA').value) || 0, part = K($('#aP').value) || 0;
+  const start = $('#aS').value || today(), end = addM(start, aMonths), d = debt(x.id);
   const viaSas = !$('#aSasW').hidden && $('#aSas').checked;
-  $('#aC').innerHTML = `${viaSas ? 'الانتهاء الجديد: <b>يحدّده SAS</b> (شهر واحد)' : 'الانتهاء الجديد: <b>' + esc(fdate(end)) + '</b>'}<br>${rest > 0 ? `يُضاف دين: <b style="color:var(--r)">${esc(fmt(rest))}</b>` : rest < 0 ? `دفع زيادة تُخصم من دينه: <b style="color:var(--g)">${esc(fmt(rest))}</b>` : 'مدفوع بالكامل'}${debt(x.id) > 0 ? ` · دينه الحالي ${esc(fmt(debt(x.id)))}` : ''}`;
+  $('#abD').textContent = 'يُضاف ' + fmt(amt); $('#abP').textContent = 'استلم ' + fmt(amt);
+  $('#aC').innerHTML = `${viaSas ? 'المدة شهر واحد، والانتهاء يحدّده SAS' : 'ينتهي: <b>' + esc(fdate(end)) + '</b>'}${d > 0 ? ` · دينه الحالي <b style="color:var(--r)">${esc(fmt(d))}</b>` : ''}${!$('#aPart').hidden && part > 0 ? `<br>يُضاف دين: <b style="color:var(--r)">${esc(fmt(amt - part))}</b>` : ''}`;
 }
 function aPrice() { const p = pkg($('#aK').value); $('#aA').value = p && p.price ? k(p.price * aMonths) : ''; $('#aP').value = ''; aCalc(); }
 function openAct() {
@@ -308,15 +309,16 @@ function openAct() {
   $('#aS').value = x.expires && daysLeft(x.expires) >= 0 ? x.expires : today();
   const c = cred[ME.id + ':sas'] || {}, canSas = !!(x.username && c.u && c.p && httpsOnly(CFG.sas_url));
   $('#aSasW').hidden = !canSas; $('#aSas').checked = canSas; sasMode();
-  aPrice(); show('#as');
+  $('#aPart').hidden = true; aPrice(); show('#as');
 }
 $('#aK').addEventListener('change', aPrice);
-function sasMode() { const on = !$('#aSasW').hidden && $('#aSas').checked; $('#aSW').hidden = on; aCalc(); }
+function sasMode() { aCalc(); }
 $('#aSas').addEventListener('change', sasMode);
-['#aA', '#aP', '#aS'].forEach(s => $(s).addEventListener('input', aCalc));
+$('#aP').addEventListener('input', aCalc);
 $('#aF').addEventListener('submit', async e => {
-  e.preventDefault(); const x = sub(openId), amt = K($('#aA').value), paid = $('#aP').value === '' ? amt : K($('#aP').value);
-  if (!(amt > 0)) { $('#aE').textContent = 'اكتب سعر التفعيل بالألف، مثلاً 35.'; return; }
+  e.preventDefault(); const ab = (e.submitter && e.submitter.dataset.ab) || 'debt', x = sub(openId), amt = K($('#aA').value), paid = ab === 'paid' ? amt : ab === 'part' ? K($('#aP').value) : 0;
+  if (ab === 'part' && !(paid > 0)) { $('#aE').textContent = 'اكتب المبلغ المدفوع بالألف، مثلاً 15.'; return; }
+  if (!(amt > 0)) { $('#aE').textContent = 'هذه الباقة بلا سعر. حدّد سعرها من الإعدادات.'; return; }
   if (isNaN(paid) || paid < 0) { $('#aE').textContent = 'المبلغ المدفوع غير صحيح.'; return; }
   const p = pkg($('#aK').value), dt = today(), start = $('#aS').value || dt;
   let end = addM(start, aMonths);
@@ -541,6 +543,7 @@ document.addEventListener('click', e => {
   if (t.hasAttribute('data-edit')) { openSubForm(openId); return; }
   const c = CFG && cred[ME.id + ':' + curCo] || {};
   switch (t.id) {
+    case 'aPartB': $('#aPart').hidden = !$('#aPart').hidden; if (!$('#aPart').hidden) $('#aP').focus(); aCalc(); return;
     case 'addS': openId = null; openSubForm(null); return;
     case 'cfgB': openCfg(); return;
     case 'cKA': cPk.push({ id: '', name: '', price: '' }); drawPk(); $('#cK').lastElementChild.querySelector('input').focus(); return;

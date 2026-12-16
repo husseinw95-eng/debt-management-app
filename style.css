@@ -276,3 +276,17 @@ html,body{font-size:16px}
 .acts2 .btn{min-height:46px;font-size:15px}
 .hist h3{font-size:14px}.tx{font-size:15px}
 @media(min-width:700px){.sph{border-radius:20px 20px 0 0}}
+.pp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.pp button{min-height:38px;border:1.5px solid var(--line);border-radius:10px;background:none;font-size:14px;font-weight:600}
+.pp button[aria-pressed=true]{background:var(--hb);border-color:var(--hb);color:#fff}
+
+/* واجهة التفعيل (ب) */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+form select.aK{margin-top:12px;min-height:48px;font-size:16px;font-weight:600}
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.ab button{border:0;border-radius:14px;color:#fff;min-height:84px;font-size:17px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ab small{font-size:12.5px;font-weight:500;opacity:.92}
+.abD{background:var(--sR)}.abP{background:var(--sG)}
+.ab button:disabled{opacity:.6}
+.apl{display:block;margin:10px auto 0;color:var(--hb)}
+#aPart{margin-top:6px}
