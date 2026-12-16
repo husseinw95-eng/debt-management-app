@@ -36,7 +36,29 @@ const CO = { earth: 'إيرثلنك', sas: 'SAS Radius' };
 // ---------- الشاشات ----------
 function screen(id) { for (const s of ['auth', 'reset', 'locked', 'app']) $('#' + s).hidden = s !== id; if (id !== 'app') hideAll(); }
 function hideAll() { $$('.sheet').forEach(s => s.hidden = true); }
-function show(id) { hideAll(); $(id).hidden = false; }
+// ---------- زر الرجوع: كل نافذة = خطوة بالتاريخ ----------
+let stack = [], skipPop = 0;
+const TRANSIENT = ['#ss', '#as', '#ms'];
+function show(id) {
+  hideAll(); $(id).hidden = false;
+  const top = stack[stack.length - 1];
+  if (top === id) return;
+  const i = stack.indexOf(id);
+  if (i >= 0) { const n = stack.length - 1 - i; stack.length = i + 1; skipPop++; history.go(-n); return; }
+  if (top && TRANSIENT.includes(top)) { stack[stack.length - 1] = id; history.replaceState({ lv: stack.length }, ''); return; }
+  stack.push(id); history.pushState({ lv: stack.length }, '');
+}
+function popTo(lv) {
+  stack.length = Math.min(stack.length, lv); hideAll();
+  const top = stack[stack.length - 1];
+  if (!top) { openId = null; return; }
+  $(top).hidden = false;
+  if (top === '#ps') renderSub();
+}
+window.addEventListener('popstate', e => {
+  if (skipPop > 0) { skipPop--; return; }
+  popTo((e.state && e.state.lv) || 0);
+});
 
 function access(p) {
   if (!p) return { ok: false };
@@ -152,10 +174,17 @@ function renderCo() {
 }
 function renderTop() {
   renderCo();
-  let tot = 0, a = 0, so = 0, ex = 0;
-  for (const x of SUBS) { const d = debt(x.id); if (d > 0) tot += d; const s = stat(x).k; if (s === 'act') a++; else if (s === 'soon') so++; else if (s === 'exp') ex++; }
+  let tot = 0, a = 0, so = 0, ex = 0, nd = 0;
+  for (const x of SUBS) { const d = debt(x.id); if (d > 0) { tot += d; nd++; } const s = stat(x).k; if (s === 'act') a++; else if (s === 'soon') so++; else if (s === 'exp') ex++; }
   $('#tot').textContent = fmt(tot); $('#nA').textContent = a; $('#nS').textContent = so; $('#nE').textContent = ex;
-  $('#nSl').textContent = 'ينتهي خلال ' + CFG.soon_days + ' أيام';
+  $('#nD').textContent = nd; $('#nAll').textContent = SUBS.length;
+}
+// حالة مختصرة للقائمة
+function shortSt(x) {
+  if (!x.expires) return 'غير مفعّل';
+  const d = daysLeft(x.expires);
+  if (d < 0) return 'منتهي'; if (d === 0) return 'اليوم'; if (d === 1) return 'غداً'; if (d === 2) return 'يومين';
+  return d + (d <= 10 ? ' أيام' : ' يوم');
 }
 function renderList() {
   $$('.flt [data-f]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
@@ -165,7 +194,7 @@ function renderList() {
       && (filter === 'all' || (filter === 'debt' ? r.d > 0 : r.s.k === filter)))
     .sort((a, b) => rank[a.s.k] - rank[b.s.k] || (a.x.expires || '9').localeCompare(b.x.expires || '9'));
   const shown = rows.slice(0, 300);
-  $('#list').innerHTML = shown.length ? shown.map(r => `<button class="row" data-sid="${esc(r.x.id)}"><span class="av" style="background:hsl(${hue(r.x.name)} 55% 45%)">${esc([...r.x.name.trim()][0] || '؟')}</span><span class="who"><b>${esc(r.x.name)}</b><small>${r.x.username ? '<span dir="ltr">' + esc(r.x.username) + '</span> · ' : ''}${r.p ? esc(r.p.name) : 'بلا نوع اشتراك'}${r.x.expires ? ' · ينتهي ' + esc(fdate(r.x.expires)) : ''}</small></span><span class="end"><span class="pill p-${r.s.k}">${esc(r.s.t)}</span>${r.d > 0 ? `<span class="debt">عليه ${esc(fmt(r.d))}</span>` : r.d < 0 ? `<span class="nod">له رصيد ${esc(fmt(r.d))}</span>` : '<span class="nod">لا دين</span>'}</span></button>`).join('')
+  $('#list').innerHTML = shown.length ? shown.map(r => `<button class="row" data-sid="${esc(r.x.id)}"><span class="av s-${r.s.k}">${esc([...r.x.name.trim()][0] || '؟')}</span><span class="who"><b>${esc(r.x.name)}</b>${r.d > 0 ? `<small class="dl">عليه ${esc(fmt(r.d))}</small>` : ''}</span><span class="st s-${r.s.k}">${esc(shortSt(r.x))}</span></button>`).join('')
     + (rows.length > 300 ? `<div class="empty">يُعرض أول 300 من ${rows.length}. استخدم البحث للوصول للباقي.</div>` : '')
     : `<div class="empty">${SUBS.length ? 'لا يوجد مشتركون مطابقون.' : 'لا يوجد مشتركون بعد. اضغط «+ مشترك جديد».'}</div>`;
 }
@@ -180,24 +209,28 @@ function renderSub() {
   const x = sub(openId); if (!x) { closeAll(); return; }
   const s = stat(x), d = debt(x.id), p = pkg(x.package_id), wa = waNum(x.phone);
   const tx = TX.filter(t => t.subscriber_id === x.id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
-  $('#psB').innerHTML = `<div class="ph"><div><h2>${esc(x.name)}</h2><small>${x.username ? '<span dir="ltr">' + esc(x.username) + '</span>' : ''}${x.username && x.phone ? ' · ' : ''}${x.phone ? '<span dir="ltr">' + esc(x.phone) + '</span>' : ''}</small></div><button class="x" data-close aria-label="إغلاق">×</button></div>
-  <div class="info"><div><small>الاشتراك ${p ? '· ' + esc(p.name) : ''}</small><b class="pill p-${s.k}" style="font-size:15px">${esc(s.t)}</b><small>${x.expires ? 'ينتهي ' + esc(fdate(x.expires)) : 'لم يُفعّل بعد'}</small></div>
-  <div><small>الدين</small><b style="color:${d > 0 ? 'var(--r)' : 'var(--g)'}">${d > 0 ? esc(fmt(d)) : d < 0 ? 'له ' + esc(fmt(d)) : 'لا يوجد'}</b></div></div>
-  <div class="acts"><button class="btn bb" data-do="act">تفعيل اشتراك</button><button class="btn bg" data-do="pay">تسديد</button><button class="btn br" data-do="debt">إضافة دين</button></div>
-  <div class="links">
-   ${x.username ? `<button class="btn bo" id="cpU">نسخ اسم المستخدم</button>` : ''}
-   <button class="btn bo${x.username ? '' : ' w'}" id="cpM">نسخ رسالة تذكير</button>
-   ${wa ? `<a class="btn bo w" href="https://wa.me/${wa}?text=${encodeURIComponent(msgFor(x))}" target="_blank" rel="noopener">إرسال تذكير على واتساب</a>` : ''}
+  const tel = (x.phone || '').replace(/[^\d+]/g, '');
+  $('#psB').innerHTML = `<div class="spx"><button class="x" data-close aria-label="إغلاق">×</button></div>
+  <div class="sp"><span class="av s-${s.k}">${esc([...x.name.trim()][0] || '؟')}</span>
+   <h2>${esc(x.name)}</h2>
+   <div class="sub">${p ? esc(p.name) + ' · ' : ''}${esc(s.t)}${x.expires ? ' · ' + esc(fdate(x.expires)) : ''}</div>
+   ${d > 0 ? `<div class="dbig r">عليه ${esc(fmt(d))}</div>` : d < 0 ? `<div class="dbig g">له رصيد ${esc(fmt(d))}</div>` : '<div class="dbig g">لا يوجد دين</div>'}
+   <div class="meta">${x.username ? `<button id="cpU" dir="ltr">${esc(x.username)} ⧉</button>` : ''}${x.phone ? `<span dir="ltr">${esc(x.phone)}</span>` : ''}</div>
   </div>
-  ${x.note ? `<p class="hint">${esc(x.note)}</p>` : ''}
-  <div class="hist"><h3>سجل الحركات</h3>${tx.length ? tx.map(t => `<div class="tx"><div><span class="k-${t.kind}">${kName[t.kind]}</span>${t.note ? ' — ' + esc(t.note) : ''}<small>${esc(fdate(t.date))}</small></div><b class="k-${t.kind}">${t.kind === 'pay' ? '−' : '+'} ${esc(fmt(t.amount))}</b><button class="del" data-del="${esc(t.id)}" aria-label="حذف الحركة">×</button></div>`).join('') : '<p class="nod">لا توجد حركات بعد.</p>'}</div>
+  <div class="acts"><button class="btn bb" data-do="act">تفعيل</button><button class="btn bgs" data-do="pay">تسديد</button><button class="btn brs" data-do="debt">دين</button></div>
+  <div class="acts2">
+   ${wa ? `<a class="btn bo" href="https://wa.me/${wa}?text=${encodeURIComponent(msgFor(x))}" target="_blank" rel="noopener">تذكير واتساب</a>` : `<button class="btn bo" id="cpM">نسخ رسالة تذكير</button>`}
+   ${tel ? `<a class="btn bo" href="tel:${esc(tel)}">اتصال</a>` : `<button class="btn bo" data-edit>إضافة رقم</button>`}
+  </div>
+  ${x.note ? `<p class="hint" style="text-align:center">${esc(x.note)}</p>` : ''}
+  <div class="hist"><h3>آخر الحركات</h3>${tx.length ? tx.map(t => `<div class="tx"><div><span class="k-${t.kind}">${kName[t.kind]}</span>${t.note ? ' — ' + esc(t.note) : ''}<small>${esc(fdate(t.date))}</small></div><b class="k-${t.kind}">${t.kind === 'pay' ? '−' : '+'} ${esc(fmt(t.amount))}</b><button class="del" data-del="${esc(t.id)}" aria-label="حذف الحركة">×</button></div>`).join('') : '<p class="nod">لا توجد حركات بعد.</p>'}</div>
   <div class="foot"><button class="ed" data-edit>تعديل البيانات</button><button class="dp" id="dp">حذف المشترك</button></div>`;
 }
 function render() { if (!CFG) return; renderTop(); renderList(); if (openId && !$('#ps').hidden) renderSub(); saveCache(); }
 
 // ---------- التنقل ----------
-function openSub(id) { openId = id; show('#ps'); renderSub(); if (location.hash !== '#s-' + id) history.replaceState(null, '', '#s-' + id); }
-function closeAll() { hideAll(); openId = null; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+function openSub(id) { openId = id; show('#ps'); renderSub(); }
+function closeAll() { hideAll(); openId = null; if (stack.length) { const n = stack.length; stack = []; skipPop++; history.go(-n); } }
 function back() { if (openId && sub(openId)) openSub(openId); else closeAll(); }
 function fromHash() { const m = location.hash.match(/^#s-([0-9a-f-]{36})$/); if (m && sub(m[1])) openSub(m[1]); }
 const pkOpts = sel => PK.map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}${p.price ? ' — ' + esc(fmt(p.price)) : ''}</option>`).join('') || '<option value="">أضف نوع اشتراك من الإعدادات</option>';
@@ -373,7 +406,7 @@ $('#lF').addEventListener('submit', async e => {
   cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value }; const ok = saveCred();
   const col = co === 'sas' ? 'sas_url' : 'earth_url';
   if (CFG[col] !== url) { CFG[col] = url; const r = await sb.from('agent_settings').update({ [col]: url }).eq('owner', ME.id); if (r.error) fail(r.error); }
-  hideAll(); renderCo(); toast(ok ? 'تم حفظ معلومات الدخول على هذا الجهاز' : 'تعذّر الحفظ على هذا الجهاز');
+  closeAll(); renderCo(); toast(ok ? 'تم حفظ معلومات الدخول على هذا الجهاز' : 'تعذّر الحفظ على هذا الجهاز');
   if (co === 'sas' && url && cred[ME.id + ':sas'].p) syncSas(true);
 });
 
@@ -499,7 +532,7 @@ document.addEventListener('click', e => {
   if (t.dataset.tab) { setTab(t.dataset.tab); return; }
   if (t.matches('[data-close]')) { if (t.closest('#ps') || !openId) closeAll(); else back(); return; }
   if (t.dataset.login) { openLogin(t.dataset.login); return; }
-  if (t.dataset.f) { filter = filter === t.dataset.f && t.closest('.cnt') ? 'all' : t.dataset.f; renderList(); if (t.closest('.cnt')) $('#list').scrollIntoView({ behavior: 'smooth' }); return; }
+  if (t.dataset.f) { filter = filter === t.dataset.f && t.dataset.f !== 'all' ? 'all' : t.dataset.f; renderList(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (t.dataset.sid) { openSub(t.dataset.sid); return; }
   if (t.dataset.do) { ({ act: openAct, pay: () => openMoney('pay'), debt: () => openMoney('debt') })[t.dataset.do](); return; }
   if (t.dataset.m) { aMonths = +t.dataset.m; $$('#aM [data-m]').forEach(b => b.setAttribute('aria-pressed', b === t)); aPrice(); return; }
@@ -516,15 +549,15 @@ document.addEventListener('click', e => {
     case 'cpM': copy(msgFor(sub(openId)), 'نُسخت رسالة التذكير'); return;
     case 'edL': openLogin(curCo); return;
     case 'lEdit': openLogin(curCo, true); return;
-    case 'lSync': hideAll(); syncSas(true); return;
-    case 'lOut': delete cred[ME.id + ':' + curCo]; saveCred(); hideAll(); renderCo(); toast('تم تسجيل الخروج من ' + CO[curCo]); return;
+    case 'lSync': closeAll(); syncSas(true); return;
+    case 'lOut': delete cred[ME.id + ':' + curCo]; saveCred(); closeAll(); renderCo(); toast('تم تسجيل الخروج من ' + CO[curCo]); return;
     case 'xOpen': openSas(); return;
     case 'xMore': loadSas(X.page + 1); return;
     case 'xAll': importSas(X.rows); return;
     case 'cpLU': copy(c.u || '', 'نُسخ اسم الدخول'); return;
     case 'cpLP': copy(c.p || '', 'نُسخت كلمة السر'); return;
     case 'lS': { const p = $('#lP'); p.type = p.type === 'password' ? 'text' : 'password'; t.textContent = p.type === 'password' ? 'إظهار' : 'إخفاء'; return; }
-    case 'lD': delete cred[ME.id + ':' + curCo]; saveCred(); hideAll(); renderCo(); toast('مُسحت معلومات الدخول'); return;
+    case 'lD': delete cred[ME.id + ':' + curCo]; saveCred(); closeAll(); renderCo(); toast('مُسحت معلومات الدخول'); return;
     case 'cOut': case 'lkO': logout(); return;
     case 'lkR': loadProfile(); return;
     case 'tstU': { const u = undo; undo = null; $('#tst').hidden = true; if (u) u(); return; }
@@ -532,7 +565,7 @@ document.addEventListener('click', e => {
   }
 });
 $$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeAll(); }));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) history.back(); });
 $('#q').addEventListener('input', e => { q = e.target.value.trim(); renderList(); });
 // عند الرجوع للتطبيق بعد دقيقة: نحدّث البيانات ونعيد فحص الاشتراك
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ME && Date.now() - lastLoad > 60000 && $('#ss').hidden && $('#as').hidden && $('#ms').hidden && $('#cs').hidden && $('#xs').hidden && $('#ls').hidden) loadProfile(); });

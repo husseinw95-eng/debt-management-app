@@ -185,3 +185,46 @@ form input,form select{min-height:42px;padding:6px 10px;border-radius:10px}
 .chk{display:flex!important;gap:10px;align-items:flex-start;background:var(--card);border-radius:12px;padding:10px 12px;margin:12px 0 0!important;font-weight:600;cursor:pointer}
 .chk input{width:20px!important;height:20px;min-height:0!important;margin:2px 0 0;accent-color:#0a5cff;flex:none}
 .chk small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+
+/* ===== التصميم الجديد: الرئيسية ===== */
+.top2{position:sticky;top:0;z-index:4;background:var(--bg);padding:max(12px,env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid var(--line)}
+.hd2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tl small{color:var(--mute);font-size:12.5px;display:flex;align-items:center;gap:6px}
+.big2{font-size:26px;font-weight:700;line-height:1.15;white-space:nowrap}
+.top2 .plan{margin:0;background:var(--card);color:var(--mute);font-size:11px}
+.top2 .plan.warn{background:#ffb400;color:#1b1300}
+.top2 .coin{width:32px;height:32px;font-size:13px;border:0;background:var(--card);color:var(--mute)}
+.top2 .coin.on{background:#e3f6ec;color:#00874c}
+.top2 .coin i{width:9px;height:9px;border:2px solid var(--bg)}
+.top2 .cg{color:var(--ink)}
+.top2 .sync{color:var(--mute);margin-top:4px}
+.top2 .skt{width:120px;height:26px;background:linear-gradient(90deg,var(--card) 25%,var(--line) 50%,var(--card) 75%);background-size:200% 100%}
+.top2 .srch{width:100%;margin-top:10px;min-height:38px;border:0}
+.top2 .flt{margin-top:8px}
+.top2 .flt button{border:1px solid var(--line);font-size:12.5px;min-height:30px;padding:2px 11px}
+.top2 .flt button b{font-weight:600;opacity:.7;margin-inline-start:2px}
+.top2 .flt button[aria-pressed=true]{background:#0a5cff;border-color:#0a5cff;color:#fff}
+main{padding:0 14px 90px}
+.list{margin-top:0;border-top:0}
+.row{grid-template-columns:34px minmax(0,1fr) auto;min-height:54px;padding:8px 2px;gap:10px}
+.av{width:34px;height:34px;font-size:14px}
+.av.s-exp{background:#d4201a}.av.s-soon{background:#c98a00}.av.s-act{background:#2e8b3e}.av.s-none{background:#8d97ab}
+.who b{font-size:15px;font-weight:600}
+.who .dl{color:var(--r);font-size:12.5px;font-weight:600}
+.st{font-size:12.5px;white-space:nowrap;color:var(--mute)}
+.st.s-exp{color:var(--r);font-weight:600}.st.s-soon{color:var(--a);font-weight:600}
+.fab{left:18px;transform:none;width:54px;height:54px;padding:0;border-radius:50%;font-size:30px;line-height:1;display:grid;place-items:center;bottom:max(20px,env(safe-area-inset-bottom))}
+
+/* ===== صفحة المشترك ===== */
+.sp{text-align:center;padding:2px 0 4px}
+.sp .av{width:54px;height:54px;font-size:21px;margin:0 auto}
+.sp h2{margin:8px 0 2px;font-size:19px}
+.sp .sub{color:var(--mute);font-size:13px}
+.sp .dbig{font-size:22px;font-weight:700;margin-top:6px}
+.sp .dbig.r{color:var(--r)}.sp .dbig.g{color:var(--g);font-size:15px;font-weight:600}
+.spx{display:flex;justify-content:flex-start}
+.acts{margin-top:14px}
+.acts2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.bgs{background:var(--gS);color:var(--g)}.brs{background:var(--rS);color:var(--r)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+.meta button,.meta span{border:1px solid var(--line);background:none;border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mute);min-height:28px;display:inline-flex;align-items:center}

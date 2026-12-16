@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a5cff">
+<meta name="theme-color" content="#ffffff">
 <title>ديون مشتركي الإنترنت</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -48,31 +48,27 @@
 
 <!-- ===== التطبيق ===== -->
 <div id="app">
-<header class="band top"><div class="wrap">
- <div class="hd">
-  <div><h1>ديون مشتركي الإنترنت</h1><span class="plan" id="plan"></span></div>
+<header class="top2">
+ <div class="hd2">
+  <div class="tl"><small>مجموع الديون <span class="plan" id="plan"></span></small><div class="big2" id="tot"><span class="skt"></span></div></div>
   <div class="hdr">
    <button class="coin" data-login="sas" aria-label="SAS Radius">S<i></i></button>
    <button class="coin" data-login="earth" aria-label="إيرثلنك">E<i></i></button>
-   <button class="coin" id="cfgB" aria-label="الإعدادات"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+   <button class="coin cg" id="cfgB" aria-label="الإعدادات"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
  </div>
  <div class="sync" id="sync" hidden></div>
- <div class="big" id="tot"><span class="skt"></span></div><div class="bigl">مجموع الديون على المشتركين</div>
- <div class="cnt">
-  <button class="c1" data-f="act"><b id="nA">0</b><small>فعّال</small></button>
-  <button class="c2" data-f="soon"><b id="nS">0</b><small id="nSl">ينتهي قريباً</small></button>
-  <button class="c3" data-f="exp"><b id="nE">0</b><small>منتهي</small></button>
+ <input class="srch" id="q" type="search" placeholder="ابحث بالاسم" aria-label="بحث">
+ <div class="flt" role="group" aria-label="تصفية">
+  <button data-f="all" aria-pressed="true">الكل <b id="nAll">0</b></button>
+  <button data-f="exp" aria-pressed="false" class="fe">منتهي <b id="nE">0</b></button>
+  <button data-f="soon" aria-pressed="false" class="fs">قريب <b id="nS">0</b></button>
+  <button data-f="debt" aria-pressed="false" class="fd">عليه دين <b id="nD">0</b></button>
+  <button data-f="act" aria-pressed="false" class="fa">فعّال <b id="nA">0</b></button>
  </div>
-</div></header>
-<main class="band"><div class="wrap">
- <div class="tools">
-  <input class="srch" id="q" type="search" placeholder="ابحث بالاسم أو اسم المستخدم أو الهاتف…" aria-label="بحث">
-  <div class="flt" role="group" aria-label="تصفية"><button data-f="all" aria-pressed="true">الكل</button><button data-f="debt" aria-pressed="false">عليهم دين</button><button data-f="soon" aria-pressed="false">قريب الانتهاء</button><button data-f="exp" aria-pressed="false">منتهي</button><button data-f="act" aria-pressed="false">فعّال</button></div>
- </div>
- <div class="list" id="list"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
-</div></main>
-<button class="fab" id="addS">+ مشترك جديد</button>
+</header>
+<main><div class="list" id="list"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></main>
+<button class="fab" id="addS" aria-label="مشترك جديد">+</button>
 </div>
 
 <!-- نافذة المشترك -->
