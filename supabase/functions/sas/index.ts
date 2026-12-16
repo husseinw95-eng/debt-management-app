@@ -18,9 +18,13 @@ const json = (body: unknown, status = 200) =>
 
 const enc = (o: unknown) => CryptoJS.AES.encrypt(JSON.stringify(o), KEY).toString();
 
+// يُسمح بـ https، وبـ http فقط للوحات اللي تشتغل على عنوان IP عام
 function origin(u: string) {
   const x = new URL(u.trim());
-  if (x.protocol !== "https:") throw new Error("رابط SAS يجب أن يبدأ بـ https://");
+  if (x.protocol !== "https:" && x.protocol !== "http:") throw new Error("رابط SAS يجب أن يبدأ بـ https:// أو http://");
+  const h = x.hostname;
+  if (/^(localhost|0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(h) || h.endsWith(".local") || h.includes(":"))
+    throw new Error("هذا عنوان شبكة داخلية، وما يوصله السيرفر. استخدم العنوان العام للوحة.");
   return x.origin;
 }
 
