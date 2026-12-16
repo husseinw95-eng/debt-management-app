@@ -258,7 +258,7 @@ $('#sF').addEventListener('submit', async e => {
   const r = editId ? await sb.from('subscribers').update(v).eq('id', editId).select().single() : await sb.from('subscribers').insert(v).select().single();
   busy(e.target, false);
   if (r.error) return fail(r.error);
-  if (editId) Object.assign(sub(editId), r.data); else SUBS.push(r.data);
+  touchedAt[r.data.id] = Date.now(); if (editId) Object.assign(sub(editId), r.data); else SUBS.push(r.data);
   render(); openSub(r.data.id); toast('تم حفظ المشترك');
 });
 
@@ -291,6 +291,7 @@ $('#aF').addEventListener('submit', async e => {
   const viaSas = !$('#aSasW').hidden && $('#aSas').checked;
   if (viaSas) {
     busy(e.target, true); $('#aE').textContent = ''; $('#aC').innerHTML = 'جارٍ التفعيل في SAS…';
+    touchedAt[x.id] = Date.now();
     const rs = await sasCall('activate', { username: x.username, price: amt, collected: true }, true);
     if (!rs) { busy(e.target, false); aCalc(); $('#aE').textContent = lastSasErr || 'تعذّر التفعيل في SAS'; return; }
     end = sasExp(rs) || end;
@@ -304,7 +305,7 @@ $('#aF').addEventListener('submit', async e => {
   const r2 = await sb.from('subscribers').update({ expires: end, package_id: p ? p.id : x.package_id }).eq('id', x.id).select().single();
   busy(e.target, false);
   if (r2.error) { render(); return fail(r2.error); }
-  Object.assign(x, r2.data); render(); openSub(x.id); toast('تم التفعيل حتى ' + fdate(end));
+  touchedAt[x.id] = Date.now(); Object.assign(x, r2.data); render(); openSub(x.id); toast('تم التفعيل حتى ' + fdate(end));
 });
 
 // ---------- تسديد / دين ----------
@@ -427,13 +428,14 @@ let xqT; $('#xq').addEventListener('input', e => { clearTimeout(xqT); xqT = setT
 
 
 let syncing = false, lastSync = 0;
+const touchedAt = {}; // آخر تعديل محلي لكل مشترك، حتى لا تكتب المزامنة فوقه
 function setSync(t, hideAfter) { const el = $('#sync'); el.textContent = t; el.hidden = !t; clearTimeout(setSync.t); if (hideAfter) setSync.t = setTimeout(() => el.hidden = true, hideAfter); }
 function sasRow(r) { const p = sasProfile(r).toLowerCase(), pk = PK.find(x => x.name.toLowerCase() === p);
   return { name: sasName(r), username: String(r.username), phone: String(r.phone || r.mobile || ''), expires: sasExp(r), package_id: pk ? pk.id : null, note: 'من SAS' }; }
 async function syncSas(manual) {
   const c = cred[ME.id + ':sas'] || {};
   if (!c.u || !c.p || !httpsOnly(CFG.sas_url) || syncing) return;
-  syncing = true; setSync('جارٍ مزامنة مشتركين SAS…');
+  syncing = true; const t0 = Date.now(); setSync('جارٍ مزامنة مشتركين SAS…');
   try {
     let all = [], page = 1, last = 1;
     do {
@@ -441,13 +443,16 @@ async function syncSas(manual) {
       if (!r) { setSync('تعذّرت مزامنة SAS: ' + lastSasErr, manual ? 0 : 8000); if (manual) toast(lastSasErr); return; }
       all = all.concat(r.rows); last = r.last || 1; page++;
     } while (page <= last && page <= 60);
-    const byU = new Map(SUBS.filter(s => s.username).map(s => [s.username.toLowerCase(), s]));
-    const ins = [], upd = [];
+    const byU = new Map();
+    for (const s of SUBS) { const k = (s.username || '').toLowerCase(); if (k && !byU.has(k)) byU.set(k, s); }
+    const ins = [], upd = [], seen = new Set();
     for (const r of all) {
       if (!r.username) continue;
+      const key = String(r.username).toLowerCase();
+      if (seen.has(key)) continue; seen.add(key);
       const ex = byU.get(String(r.username).toLowerCase()), e = sasExp(r);
       if (!ex) ins.push(sasRow(r));
-      else if (e && ex.expires !== e) upd.push([ex.id, { expires: e }]);
+      else if (e && ex.expires !== e && !((touchedAt[ex.id] || 0) > t0)) upd.push([ex.id, { expires: e }]);
     }
     for (let i = 0; i < ins.length; i += 200) {
       const res = await sb.from('subscribers').insert(ins.slice(i, i + 200)).select();
