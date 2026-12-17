@@ -166,6 +166,7 @@
   <label for="lN">اسم الدخول</label><input id="lN" dir="ltr" autocapitalize="off" spellcheck="false">
   <label for="lP">كلمة السر</label>
   <div class="kin" dir="ltr"><input id="lP" type="password" autocomplete="new-password"><button type="button" class="del" id="lS" style="width:auto;padding:0 6px;font-size:14px">إظهار</button></div>
+  <div id="lPinW" hidden><label for="lPin">باسورد التفعيل</label><input id="lPin" type="password" dir="ltr" autocomplete="off" inputmode="text"></div>
   <div class="icow"><label class="btn bo" for="lIco" style="cursor:pointer">تغيير صورة الدائرة</label><button type="button" class="btn bo" id="lIcoD" hidden>رجّع الحرف</button></div>
   <input type="file" id="lIco" accept="image/*" hidden>
   <p class="hint">اسم الدخول وكلمة السر يُحفظان على هذا الجهاز فقط. عند جلب مشتركين SAS يمرّان عبر سيرفر التطبيق إلى لوحة SAS مباشرة بدون أن يُخزّنا.</p>
@@ -285,6 +286,7 @@
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="companies.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

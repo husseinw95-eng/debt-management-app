@@ -36,6 +36,35 @@ function render() {
    ${a.paid_until ? `<button data-clr="${a.id}">إلغاء التفعيل</button>` : ''}<button class="s" data-sus="${a.id}" data-v="${a.suspended ? 0 : 1}">${a.suspended ? 'إعادة تشغيل' : 'إيقاف'}</button></div>`}</div>`).join('')
     : '<div class="empty">لا يوجد وكلاء مطابقون.</div>';
 }
+// ---------- شعارات الشركات ----------
+let LG = {}, lgKey = '', lgQ = '';
+const OKIMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+async function loadLogos() {
+  const r = await sb.from('company_logos').select('key,data');
+  if (r.error) { $('#lgList').innerHTML = `<div class="empty">${/company_logos|schema cache|PGRST205|42P01/.test(r.error.message) ? 'جدول الشعارات غير موجود. شغّل ملف logos.sql بـ Supabase.' : esc(r.error.message)}</div>`; return; }
+  LG = {}; for (const x of r.data) if (OKIMG.test(x.data)) LG[x.key] = x.data; drawLogos();
+}
+function drawLogos() {
+  const items = [...(window.CO_KEYS || []).map(([k, n]) => [n, k]), ...(window.SAS_LIST || []).map(([n, h]) => [n, h])]
+    .filter(([n, k]) => !lgQ || n.toLowerCase().includes(lgQ) || k.includes(lgQ));
+  $('#lgList').innerHTML = items.map(([n, k]) => `<div class="lg"><span class="im" style="${LG[k] ? `background-image:url(${LG[k]})` : ''}">${LG[k] ? '' : esc([...n][0])}</span><span class="t"><b>${esc(n)}</b><small dir="ltr">${esc(k)}</small></span><button class="up" data-lgup="${esc(k)}">${LG[k] ? 'تغيير' : 'رفع'}</button>${LG[k] ? `<button data-lgdel="${esc(k)}">حذف</button>` : ''}</div>`).join('');
+}
+$('#lq').addEventListener('input', e => { lgQ = e.target.value.trim().toLowerCase(); drawLogos(); });
+$('#lgF').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f || !lgKey) return;
+  const img = new Image(); img.onload = async () => {
+    const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    const sc = Math.min(S / img.width, S / img.height) * 0.9, w = img.width * sc, h = img.height * sc;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+    URL.revokeObjectURL(img.src);
+    const data = c.toDataURL('image/png');
+    const r = await sb.from('company_logos').upsert({ key: lgKey, data, updated_at: new Date().toISOString() });
+    if (r.error) { toast('تعذّر الرفع: ' + r.error.message); return; }
+    LG[lgKey] = data; drawLogos(); toast('تم رفع الشعار');
+  };
+  img.src = URL.createObjectURL(f); e.target.value = '';
+});
+
 function show(id) { $('#auth').hidden = id !== 'auth'; $('#app').hidden = id !== 'app'; }
 
 $('#auF').addEventListener('submit', async e => {
@@ -45,6 +74,12 @@ $('#auF').addEventListener('submit', async e => {
   show('app'); load();
 });
 $('#q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); render(); });
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.tab) { document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b === t)); const lg = t.dataset.tab === 'lg'; $('#logos').hidden = !lg; $('#list').hidden = lg; document.querySelector('.tools').hidden = lg; if (lg) loadLogos(); return; }
+  if (t.dataset.lgup) { lgKey = t.dataset.lgup; $('#lgF').click(); return; }
+  if (t.dataset.lgdel) { const k = t.dataset.lgdel; const r = await sb.from('company_logos').delete().eq('key', k); if (r.error) { toast('تعذّر الحذف: ' + r.error.message); return; } delete LG[k]; drawLogos(); toast('حُذف الشعار'); return; }
+});
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'out') { await sb.auth.signOut(); show('auth'); return; }

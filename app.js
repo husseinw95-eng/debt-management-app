@@ -138,7 +138,7 @@ async function loadData() {
   render();
   fromHash();
   if (Date.now() - lastSync > 5 * 60000) syncSas();
-  loadExp();
+  loadExp(); loadLogos();
 }
 // الحركات قد تتجاوز حد الصفحة (1000)، نجلبها على دفعات
 async function fetchAll(table) {
@@ -173,7 +173,7 @@ function stat(x) {
 // ---------- العرض ----------
 let curCo = 'sas';
 function renderCo() {
-  $$('[data-login]').forEach(b => { const c = cred[ME.id + ':' + b.dataset.login] || {}, ic = icoOf(b.dataset.login); b.classList.toggle('on', !!(c.u && c.p)); b.classList.toggle('img', !!ic); b.style.backgroundImage = ic ? 'url(' + ic + ')' : ''; });
+  $$('[data-login]').forEach(b => { const c = cred[ME.id + ':' + b.dataset.login] || {}, ic = icoOf(b.dataset.login) || logoFor(b.dataset.login); b.classList.toggle('on', !!(c.u && c.p)); b.classList.toggle('img', !!ic); b.style.backgroundImage = ic ? 'url(' + ic + ')' : ''; });
 }
 function renderTop() {
   renderCo();
@@ -410,14 +410,14 @@ function openLogin(co, edit) {
   $('#lNote').textContent = curCo === 'sas' ? (lastSync ? 'آخر مزامنة: ' + new Date(lastSync).toLocaleTimeString('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : 'المشتركون يتزامنون تلقائياً كل ما تفتح التطبيق.') : 'الربط المباشر بـ' + CO[curCo] + ' غير متوفر حالياً؛ معلوماتك محفوظة هنا للنسخ، وافتح اللوحة من زر «فتح لوحة الشركة».';
   $('#lU').value = url || ''; $('#lU').placeholder = DEF_URL[curCo] || 'https://portal.example.com';
   pickName = c.name || ''; $('#lPick').hidden = curCo !== 'sas'; $('#lCo').textContent = c.name || (url ? 'مخصص' : 'اختار شركتك');
-  $('#lN').value = c.u || ''; $('#lP').value = c.p || '';
+  $('#lN').value = c.u || ''; $('#lP').value = c.p || ''; $('#lPinW').hidden = curCo !== 'earth'; $('#lPin').value = c.pin || '';
   $('#lP').type = 'password'; $('#lS').textContent = 'إظهار'; $('#lE').textContent = ''; icoState(); show('#ls');
 }
 function saveCred() { try { localStorage.setItem(CKEY, JSON.stringify(cred)); return true; } catch (e) { return false; } }
 $('#lF').addEventListener('submit', async e => {
   e.preventDefault(); const co = curCo, url = $('#lU').value.trim();
   if (url && !httpsOnly(url)) { $('#lE').textContent = 'الرابط يجب أن يبدأ بـ https:// أو http://'; return; }
-  cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value, name: co === 'sas' ? pickName : '' }; if (co === 'watani') cred[ME.id + ':' + co].url = url || DEF_URL.watani;
+  cred[ME.id + ':' + co] = { u: $('#lN').value.trim(), p: $('#lP').value, name: co === 'sas' ? pickName : '' }; if (co === 'earth' && $('#lPin').value) cred[ME.id + ':' + co].pin = $('#lPin').value; if (co === 'watani') cred[ME.id + ':' + co].url = url || DEF_URL.watani;
   const ok = saveCred();
   const col = co === 'sas' ? 'sas_url' : 'earth_url';
   if (co !== 'watani' && CFG[col] !== url) { CFG[col] = url; const r = await sb.from('agent_settings').update({ [col]: url }).eq('owner', ME.id); if (r.error) fail(r.error); }
@@ -549,6 +549,7 @@ function openDrawer() {
   pl.classList.toggle('warn', a.days <= 2);
   $('#nDev').href = DEV_WA();
   const on = co => { const c = cred[ME.id + ':' + co] || {}; return c.u && c.p ? 'متصل باسم ' + c.u : 'غير مربوط'; };
+  [['#nSas', 'sas'], ['#nEarth', 'earth'], ['#nWat', 'watani']].forEach(([id, co]) => { const ic = icoOf(co) || logoFor(co), d = $(id + ' .dic'); d.classList.toggle('spl', !!ic); d.style.backgroundImage = ic ? 'url(' + ic + ')' : ''; });
   $('#nSasS').textContent = on('sas'); $('#nEarthS').textContent = on('earth'); $('#nWatS').textContent = on('watani');
   show('#drw');
 }
@@ -642,22 +643,7 @@ function expExp() {
 
 
 // ---------- قائمة شركات SAS ----------
-const SAS_LIST = [
-  ['SAS RAM', 'ak.ram-r.com'], ['إيرثلنك', 'admin.earthlink.iq'], ['أول تيليكوم', 'sas.otto-isp.com'],
-  ['الجزيرة وايرلس', 'sas.jt.iq'], ['الجزيرة', 'ftth.jt.iq'], ['دش نتورك', 'reseller.dishtele.com'],
-  ['فايبر لنك', 'fiber.iq'], ['كيكا نت', 'reseller.giganet.iq'], ['هالة سات', 'admin.halasat-ftth.iq'],
-  ['هرينز', 'sas.hrins.net'], ['IQ', '185.220.115.90'], ['المدار جديد', 'manager.almadarisp.iq'],
-  ['الشمس', 'reseller.shams-tele.com'], ['سكاي لاين', 'admin.skylineiq.com'],
-  ['سوبر سيل 1', 'itpc.scn-wifi.com'], ['سوبر سيل 2', 'itpc2.scn-wifi.com'], ['سوبر سيل 3', 'itpc3.scn-wifi.com'], ['سوبر سيل', '82.129.22.22'],
-  ['تجريبي (SAS demo)', 'demo4.sasradius.com'], ['سوبر نت', 'reseller-supernet.net'], ['TecnOLink', 'tecn0link.net'],
-  ['سوبر راديوس', '45.11.228.146'], ['تلينور', 'sas.telenor-iq.site'], ['Uniquefi', 'admin.uniquefi.net'],
-  ['Spicy WiFi', 'admin.spicywifi.com'], ['أوروك باند', 'reseller.uruktele.com'], ['AMS', '194.147.58.210'],
-  ['عراق سيل', 'sas.iraqcell.iq'], ['نور البداية', 'sas.nbtel.iq'], ['نور البداية سيرفر 1', 's1.nbtel.iq'],
-  ['نور البداية سيرفر 2', 's2.nbtel.iq'], ['نور البداية سيرفر 3', 's3.nbtel.iq'], ['نور البداية سيرفر 6', 'srs878.nbtel.iq'],
-  ['أوبتمم', '212.23.217.20'], ['أوربت جديد', 'sas4.orbit-isp.com'], ['أوربت نتورك', 'sas.orbit-isp.com'],
-  ['كويك نت 1', 'sas-serv1.quicknet-iq.com'], ['كويك نت 2', 'sas-serv2.quicknet-iq.com'], ['كويك نت', '188.72.41.250'],
-  ['كويك نت 3', '188.72.46.242'], ['أوتو الحياة', '176.241.84.234']
-];
+const SAS_LIST = window.SAS_LIST || [];
 const isIP = h => /^\d+\.\d+\.\d+\.\d+$/.test(h);
 const sasUrl = h => (isIP(h) ? 'http://' : 'https://') + h;
 const PCOL = ['#0a5cff', '#1fa75b', '#e5484d', '#8e44ad', '#f39c12', '#16a085', '#d35400', '#2c3e50'];
@@ -665,7 +651,7 @@ function openPick() { $('#spq').value = ''; drawPick(); show('#sp'); }
 function drawPick() {
   const q = $('#spq').value.trim().toLowerCase();
   const rows = SAS_LIST.filter(([n, h]) => !q || n.toLowerCase().includes(q) || h.includes(q));
-  $('#spList').innerHTML = rows.map(([n, h]) => `<button class="spr" data-pick="${esc(h)}" data-pn="${esc(n)}"><span class="spa" style="background:${PCOL[hue(n) % PCOL.length]}">${esc([...n][0])}</span><span class="spt"><b>${esc(n)}</b><small dir="ltr">${esc(h)}</small></span><span class="spp">+</span></button>`).join('')
+  $('#spList').innerHTML = rows.map(([n, h]) => `<button class="spr" data-pick="${esc(h)}" data-pn="${esc(n)}">${LOGO[h] ? `<span class="spa spl" style="background-image:url(${LOGO[h]})"></span>` : `<span class="spa" style="background:${PCOL[hue(n) % PCOL.length]}">${esc([...n][0])}</span>`}<span class="spt"><b>${esc(n)}</b><small dir="ltr">${esc(h)}</small></span><span class="spp">+</span></button>`).join('')
     + `<button class="spr" data-pick=""><span class="spa" style="background:#5b6270">✎</span><span class="spt"><b>مخصص</b><small>اكتب رابط لوحتك بنفسك</small></span><span class="spp">+</span></button>`;
 }
 $('#spq').addEventListener('input', drawPick);
@@ -689,6 +675,18 @@ document.addEventListener('click', e => {
   if (t.dataset.var) { const ta = $('#cW'), i = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, i) + t.dataset.var + ta.value.slice(ta.selectionEnd ?? i); ta.focus(); cwPrev(); }
   if (t.id === 'cWr') { $('#cW').value = DEF_TPL; cwPrev(); }
 });
+
+// ---------- شعارات الشركات (يرفعها المطوّر) ----------
+let LOGO = {}; try { LOGO = JSON.parse(localStorage.getItem('isp-logos') || '{}') || {}; } catch (e) {}
+async function loadLogos() {
+  let r; try { r = await sb.from('company_logos').select('key,data'); } catch (e) { return; }
+  if (r.error) return;
+  LOGO = {}; for (const x of r.data) if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(x.data)) LOGO[x.key] = x.data;
+  try { localStorage.setItem('isp-logos', JSON.stringify(LOGO)); } catch (e) {}
+  renderCo();
+}
+const hostOf = u => { try { return new URL(u).host; } catch (e) { return ''; } };
+function logoFor(co) { if (co === 'sas') { const h = hostOf(CFG && CFG.sas_url); if (h && LOGO[h]) return LOGO[h]; } return LOGO[co] || ''; }
 
 // ---------- صورة دائرة الشركة ----------
 const ICOK = co => 'isp-ico-' + (ME && ME.id) + '-' + co;
