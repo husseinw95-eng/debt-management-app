@@ -34,19 +34,20 @@ async function grab(u: string, init?: RequestInit) {
     return { status: r.status, type: r.headers.get("content-type") || "", text: (await r.text()).slice(0, 3_000_000) };
   } catch (e) { return { status: 0, type: "", text: String((e as Error).message || e) }; }
 }
-async function probe() {
+async function probe(only?: string) {
   const out: Record<string, unknown> = {};
-  for (const site of ["https://admin.ftth.iq/", "https://admin.earthlink.iq/"]) {
+  const sites = ["https://admin.earthlink.iq/", "https://admin.ftth.iq/"].filter(x => !only || x.includes(only));
+  for (const site of sites) {
     const home = await grab(site);
-    const scripts = [...home.text.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(m => new URL(m[1], site).href).slice(0, 8);
-    const urls = new Set<string>(), apis = new Set<string>();
+    const scripts = [...home.text.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(m => new URL(m[1], site).href).slice(0, 10);
+    const bases = new Set<string>(), paths = new Set<string>(), ctx: string[] = [];
     for (const sc of scripts) {
-      const js = await grab(sc);
-      for (const m of js.text.matchAll(/https?:\/\/[a-z0-9.-]+\.(?:iq|com|net)[a-zA-Z0-9/_.-]*/g)) if (urls.size < 40) urls.add(m[0]);
-      for (const m of js.text.matchAll(/["'`](\/?(?:api|admin\/api)[a-zA-Z0-9/_.{}-]{2,80})["'`]/g)) if (apis.size < 80) apis.add(m[1]);
+      const js = (await grab(sc)).text;
+      for (const m of js.matchAll(/https?:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?[a-zA-Z0-9/_.-]*/g)) if (bases.size < 40 && !/w3\.org|github|google|mozilla|reactjs|angular|fb\.me|jquery/.test(m[0])) bases.add(m[0]);
+      for (const m of js.matchAll(/["'`](\/?[a-zA-Z0-9_.-]*\/[a-zA-Z0-9_./{}$-]{2,90})["'`]/g)) if (paths.size < 150 && /(api|login|auth|token|activ|pin|subscri|customer|user|refill|renew|recharge|account|package|card|wallet|balance)/i.test(m[1]) && !/\.(png|svg|jpg|css|woff)/.test(m[1])) paths.add(m[1]);
+      for (const m of js.matchAll(/activat|pincode|pin_code|"pin"|refill|recharge|renew/gi)) { if (ctx.length >= 25) break; const i = m.index ?? 0; ctx.push(js.slice(Math.max(0, i - 160), i + 160).replace(/\s+/g, " ")); }
     }
-    const sas = await grab(site + "admin/api/index.php/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payload: "x" }) });
-    out[site] = { status: home.status, title: (home.text.match(/<title>([^<]*)/i) || [])[1] || "", scripts, urls: [...urls], apis: [...apis], sasLogin: { status: sas.status, body: sas.text.slice(0, 200) } };
+    out[site] = { status: home.status, title: (home.text.match(/<title>([^<]*)/i) || [])[1] || "", head: home.text.slice(0, 600), scripts, bases: [...bases], paths: [...paths], ctx };
   }
   return out;
 }
@@ -93,7 +94,7 @@ Deno.serve(async (req) => {
   try {
     // فحص مؤقت (قراءة فقط) لمعرفة نوع لوحتي الوطني وإيرثلنك — بدون أي بيانات دخول
     const pu = new URL(req.url);
-    if (req.method === "GET" && pu.searchParams.get("probe")) return json(await probe());
+    if (req.method === "GET" && pu.searchParams.get("probe")) return json(await probe(pu.searchParams.get("site") || undefined));
 
     // 1) التأكد أن الطالب وكيل مسجّل وحسابه فعّال
     const auth = req.headers.get("Authorization") || "";
