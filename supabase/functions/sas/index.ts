@@ -28,6 +28,29 @@ function origin(u: string) {
   return x.origin;
 }
 
+async function grab(u: string, init?: RequestInit) {
+  try {
+    const r = await fetch(u, { ...init, redirect: "follow", signal: AbortSignal.timeout(12000) });
+    return { status: r.status, type: r.headers.get("content-type") || "", text: (await r.text()).slice(0, 3_000_000) };
+  } catch (e) { return { status: 0, type: "", text: String((e as Error).message || e) }; }
+}
+async function probe() {
+  const out: Record<string, unknown> = {};
+  for (const site of ["https://admin.ftth.iq/", "https://admin.earthlink.iq/"]) {
+    const home = await grab(site);
+    const scripts = [...home.text.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)].map(m => new URL(m[1], site).href).slice(0, 8);
+    const urls = new Set<string>(), apis = new Set<string>();
+    for (const sc of scripts) {
+      const js = await grab(sc);
+      for (const m of js.text.matchAll(/https?:\/\/[a-z0-9.-]+\.(?:iq|com|net)[a-zA-Z0-9/_.-]*/g)) if (urls.size < 40) urls.add(m[0]);
+      for (const m of js.text.matchAll(/["'`](\/?(?:api|admin\/api)[a-zA-Z0-9/_.{}-]{2,80})["'`]/g)) if (apis.size < 80) apis.add(m[1]);
+    }
+    const sas = await grab(site + "admin/api/index.php/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payload: "x" }) });
+    out[site] = { status: home.status, title: (home.text.match(/<title>([^<]*)/i) || [])[1] || "", scripts, urls: [...urls], apis: [...apis], sasLogin: { status: sas.status, body: sas.text.slice(0, 200) } };
+  }
+  return out;
+}
+
 async function sasPost(base: string, route: string, payload: unknown, token?: string) {
   let r: Response;
   try {
@@ -68,6 +91,10 @@ async function login(host: string, username: string, password: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
+    // فحص مؤقت (قراءة فقط) لمعرفة نوع لوحتي الوطني وإيرثلنك — بدون أي بيانات دخول
+    const pu = new URL(req.url);
+    if (req.method === "GET" && pu.searchParams.get("probe")) return json(await probe());
+
     // 1) التأكد أن الطالب وكيل مسجّل وحسابه فعّال
     const auth = req.headers.get("Authorization") || "";
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
